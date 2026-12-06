@@ -2,6 +2,8 @@ namespace FieldEvents.Domain.Events;
 
 public sealed class FieldEvent
 {
+    private readonly List<EventStatusHistory> _statusHistory = [];
+
     private FieldEvent(
         Guid id,
         string sourceId,
@@ -38,6 +40,8 @@ public sealed class FieldEvent
 
     public EventStatus Status { get; private set; }
 
+    public IReadOnlyCollection<EventStatusHistory> StatusHistory => _statusHistory;
+
     /// <summary>Creates an event that has just arrived from a source. Every new event starts as <see cref="EventStatus.New"/>.</summary>
     public static FieldEvent Receive(
         Guid id,
@@ -48,4 +52,16 @@ public sealed class FieldEvent
         string location,
         DateTimeOffset receivedAt) =>
         new(id, sourceId, sourceEventId, title, description, location, receivedAt);
+
+    /// <summary>The only way to change the status: checks the state machine and records who changed it and when.</summary>
+    public void Transition(EventStatus to, Guid changedByUserId, DateTimeOffset changedAt)
+    {
+        if (!EventStateMachine.CanTransition(Status, to))
+        {
+            throw new InvalidStatusTransitionException(Status, to);
+        }
+
+        _statusHistory.Add(EventStatusHistory.Record(Id, Status, to, changedAt, changedByUserId));
+        Status = to;
+    }
 }
