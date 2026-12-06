@@ -48,12 +48,22 @@
     color: var(--color-muted);
   }
 
-  input {
+  input,
+  textarea {
     padding: var(--space-2);
     border: var(--border);
     border-radius: var(--radius);
     font: inherit;
   }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.field-error {
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
 }
 
 .table {

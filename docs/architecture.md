@@ -70,6 +70,12 @@ flowchart LR
 - **Alternatives considered:** Polly.
 - **Why:** retries stored in the database survive restarts; in-process retries do not.
 
+### Manual report by a dispatcher
+- **Decision:** a signed-in dispatcher can report an event through a minimal form. It calls `POST /api/events` on the Server, which builds an `IngestEventRequest` (`SourceId = "manual"`) and passes it to the same ingestion service the Agent uses.
+- **Alternatives considered:** sending the form to the Agent with a source key.
+- **Why:** the Agent authenticates external systems by key, and a browser cannot keep a key secret. The dispatcher is already authenticated by JWT. Reusing the ingestion service gives the same validation, storage and real-time notification without duplicated code.
+- **Trade-offs:** a manual report does not pass through the outbox; if the Server is down the form shows an error and the dispatcher resends.
+
 ### Adding a source
 - **Decision:** three levels - direct format (registration only), declarative field mapping at registration (`Title <- $.alarm.name`), or an `ISourceAdapter` in code. Mapping runs before the outbox save.
 - **Alternatives considered:** an adapter per source (code change for every source); mapping with expressions or scripts.

@@ -8,7 +8,8 @@ namespace FieldEvents.Api.Controllers;
 [ApiController]
 [Route("api/events")]
 [Authorize(AuthenticationSchemes = Policies.UserScheme, Policy = Policies.Dispatcher)]
-public sealed class EventsController(EventQueryService eventQueryService) : ControllerBase
+public sealed class EventsController(EventQueryService eventQueryService, ManualReportService manualReportService)
+    : ControllerBase
 {
     private const int DefaultPageSize = 50;
 
@@ -18,4 +19,11 @@ public sealed class EventsController(EventQueryService eventQueryService) : Cont
         int page = 1,
         int pageSize = DefaultPageSize) =>
         Ok(await eventQueryService.ListActiveAsync(page, pageSize, cancellationToken));
+
+    [HttpPost]
+    public async Task<ActionResult<ReportedEventResponse>> Report(ManualEventRequest request, CancellationToken cancellationToken)
+    {
+        var eventId = await manualReportService.ReportAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, new ReportedEventResponse(eventId));
+    }
 }

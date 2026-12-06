@@ -20,6 +20,7 @@ public static class DependencyInjection
             .AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>()
             .AddScoped<IEventIngestionService, EventIngestionService>()
             .AddScoped<EventQueryService>()
+            .AddScoped<ManualReportService>()
             .AddScoped<AuthService>()
             .AddScoped<INotificationService, NotificationService>()
             .AddScoped<IAssignmentService, AssignmentService>()

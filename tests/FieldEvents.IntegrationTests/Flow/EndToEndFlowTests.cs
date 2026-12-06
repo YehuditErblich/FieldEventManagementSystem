@@ -48,6 +48,42 @@ public sealed class EndToEndFlowTests : IClassFixture<AgentFactory>, IClassFixtu
     }
 
     [Fact]
+    public async Task ReportManually_ConnectedDispatcher_ReceivesItInRealTimeAndInTheList()
+    {
+        var token = await LoginAsync(ServerFactory.DispatcherUserName, ServerFactory.DispatcherPassword);
+        var received = new TaskCompletionSource<EventResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var hub = await ConnectToHubAsync(token, received);
+
+        var response = await DispatcherClient(token).PostAsJsonAsync("api/events", new ManualEventRequest("Gas smell", null, "Main street 12"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var eventId = (await response.Content.ReadFromJsonAsync<ReportedEventResponse>())!.EventId;
+        var notified = await received.Task.WaitAsync(NotificationTimeout);
+        notified.ShouldSatisfyAllConditions(
+            () => notified.Id.ShouldBe(eventId),
+            () => notified.SourceId.ShouldBe(ManualReportService.SourceId));
+        (await ListActiveEventsAsync(token)).ShouldContain(e => e.Id == eventId);
+    }
+
+    [Fact]
+    public async Task ReportManually_EmptyTitle_ReturnsBadRequest()
+    {
+        var token = await LoginAsync(ServerFactory.DispatcherUserName, ServerFactory.DispatcherPassword);
+
+        var response = await DispatcherClient(token).PostAsJsonAsync("api/events", new ManualEventRequest(string.Empty, null, "Main street 12"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ReportManually_WithoutToken_ReturnsUnauthorized()
+    {
+        var response = await _server.CreateClient().PostAsJsonAsync("api/events", new ManualEventRequest("Gas smell", null, "Main street 12"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Login_WrongPassword_ReturnsUnauthorized()
     {
         var response = await _server.CreateClient().PostAsJsonAsync(
@@ -99,11 +135,14 @@ public sealed class EndToEndFlowTests : IClassFixture<AgentFactory>, IClassFixtu
         return hub;
     }
 
-    private async Task<IReadOnlyList<EventResponse>> ListActiveEventsAsync(string token)
+    private async Task<IReadOnlyList<EventResponse>> ListActiveEventsAsync(string token) =>
+        (await DispatcherClient(token).GetFromJsonAsync<List<EventResponse>>("api/events"))!;
+
+    private HttpClient DispatcherClient(string token)
     {
         var client = _server.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return (await client.GetFromJsonAsync<List<EventResponse>>("api/events"))!;
+        return client;
     }
 
     private HttpClient SourceClient()
