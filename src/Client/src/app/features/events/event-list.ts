@@ -6,10 +6,11 @@ import { AuthService } from '../../core/auth/auth.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { FieldEvent } from './event.models';
 import { EventsApi } from './events.api';
+import { ReportEventForm } from './report-event-form';
 
 @Component({
   selector: 'app-event-list',
-  imports: [DatePipe],
+  imports: [DatePipe, ReportEventForm],
   templateUrl: './event-list.html',
   styleUrl: './event-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,3 +1,8 @@
 .row-new {
   background-color: var(--color-highlight);
 }
+
+app-report-event-form {
+  display: block;
+  margin-block-end: var(--space-4);
+}

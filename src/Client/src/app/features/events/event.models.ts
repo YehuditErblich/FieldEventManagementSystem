@@ -8,3 +8,15 @@ export interface FieldEvent {
   status: string;
   receivedAt: string;
 }
+
+/** Matches the Server's ManualEventRequest DTO. */
+export interface ManualEventRequest {
+  title: string;
+  description: string | null;
+  location: string;
+}
+
+/** Matches the Server's ReportedEventResponse DTO. */
+export interface ReportedEvent {
+  eventId: string;
+}
