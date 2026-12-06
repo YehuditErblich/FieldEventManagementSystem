@@ -20,7 +20,7 @@ description: Rules for real-time notifications - SignalR hub on the Server, conn
 ## Notifications
 - `INotificationService.NotifyEventCreatedAsync(...)` decides per recipient:
   - connected -> SignalR;
-  - not connected -> Web Push (**skeleton**: `IPushSender` stub that throws `NotImplementedException`).
+  - not connected -> Web Push (`WebPushSender`, VAPID via `Lib.Net.Http.WebPush`; subscriptions the push service reports as 404/410 are deleted).
 - `IPushSubscriptionStore`: several subscriptions per user (one per device); `p256dh` and `auth` keys stored encrypted (skill `security`). VAPID keys from the secrets file.
 - Document the difference between closing a window (Service Worker still receives push) and fully exiting the browser.
 

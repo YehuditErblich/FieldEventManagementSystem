@@ -40,6 +40,8 @@ Fill in:
 | `ConnectionStrings:Agent` | Agent database, same instance, `Database=FieldEventsAgent` |
 | `AgentAuth:ApiKey` | A random key of at least 32 characters, shared by the Agent and the Server |
 | `Jwt:SigningKey` | A random key of at least 32 characters |
+| `Encryption:Key` | Base64 of 32 random bytes (AES-256 key for push subscription keys at rest) |
+| `Vapid:PublicKey` / `PrivateKey` | Web Push key pair: `npx web-push generate-vapid-keys` |
 | `BootstrapDispatcher:UserName` / `Password` | The first dispatcher account, created at Server startup |
 | `Sources:Registered:<sourceId>:KeyHash` | Base64 SHA-256 hash of each source's API key (the key itself is never stored) |
 
@@ -75,6 +77,8 @@ $body = @{ sourceEventId = [guid]::NewGuid().ToString(); title = "Pressure drop"
 Invoke-RestMethod https://localhost:7102/api/events -Method Post -ContentType "application/json" -Headers @{ "X-Api-Key" = "<source key>" } -Body $body
 ```
 The Agent answers `202 Accepted` with the `EventId`, and the event appears at the top of the dispatcher's list without a refresh. Stop the Server, send another event, and start the Server again: the Agent delivers it once the Server is back.
+
+To see a notification while the browser is closed: click **Enable notifications** and allow them, close the app tab (or all browser windows), then send an event. Windows must allow notifications from the browser. A fully exited browser shows the notification when it starts again.
 
 ## 4. Tests
 ```powershell
