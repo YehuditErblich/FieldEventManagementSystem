@@ -20,8 +20,9 @@ public sealed class AgentFactory : WebApplicationFactory<DeliveryWorker>, IAsync
     public const string SourceId = "sensor-gateway";
     public const string SourceKey = "integration-tests-source-key";
 
-    // The background loop ticks only when the test clock passes this interval, so it never runs on its own in tests.
-    private const string PollIntervalLongerThanAnyTest = "1.00:00:00";
+    // The delivery worker runs for real. Its poll timer follows the test clock, so it fires only when a test advances
+    // the clock; a new event is still delivered at once, because ingestion wakes the worker directly.
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
     public AgentFactory() => Environment.SetEnvironmentVariable(SecretsConfiguration.PathVariable, null);
 
@@ -38,9 +39,6 @@ public sealed class AgentFactory : WebApplicationFactory<DeliveryWorker>, IAsync
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
-
-    public Task DeliverDueEventsAsync() =>
-        Services.GetRequiredService<DeliveryWorker>().DeliverDueEventsAsync(CancellationToken.None);
 
     public async Task<OutboxEvent> FindOutboxEventAsync(Guid eventId)
     {
@@ -61,7 +59,7 @@ public sealed class AgentFactory : WebApplicationFactory<DeliveryWorker>, IAsync
         builder.UseSetting("ConnectionStrings:Agent", TestDatabase.ConnectionString("FieldEventsAgent_IntegrationTests"));
         builder.UseSetting("AgentAuth:ApiKey", ServerFactory.AgentKey);
         builder.UseSetting($"Sources:Registered:{SourceId}:KeyHash", Convert.ToBase64String(ApiKeys.Hash(SourceKey)));
-        builder.UseSetting("Delivery:PollInterval", PollIntervalLongerThanAnyTest);
+        builder.UseSetting("Delivery:PollInterval", PollInterval.ToString());
 
         builder.ConfigureTestServices(services =>
         {

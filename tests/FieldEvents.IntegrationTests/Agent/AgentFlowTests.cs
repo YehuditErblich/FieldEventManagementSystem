@@ -20,13 +20,14 @@ public sealed class AgentFlowTests : IClassFixture<AgentFactory>, IClassFixture<
     }
 
     [Fact]
-    public async Task Accept_ValidEvent_ReturnsAcceptedAndStoresPendingInOutbox()
+    public async Task Accept_ServerUp_DeliversImmediatelyWithoutWaitingForPoll()
     {
-        var response = await SourceClient(AgentFactory.SourceKey).PostAsJsonAsync(IngestionEndpoint.Route, NewSourceEvent());
+        // The test clock never moves here, so the poll timer cannot fire: only the ingestion signal can trigger delivery.
+        var eventId = await AcceptAsync(SourceClient(AgentFactory.SourceKey), NewSourceEvent());
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        var accepted = await response.Content.ReadFromJsonAsync<AcceptedEventResponse>();
-        (await _agent.FindOutboxEventAsync(accepted!.EventId)).Status.ShouldBe(OutboxStatus.Pending);
+        (await Eventually.TrueAsync(async () => await _server.CountEventsAsync(eventId) == 1)).ShouldBeTrue();
+        (await Eventually.TrueAsync(async () => (await _agent.FindOutboxEventAsync(eventId)).Status == OutboxStatus.Delivered))
+            .ShouldBeTrue();
     }
 
     [Theory]
@@ -79,35 +80,24 @@ public sealed class AgentFlowTests : IClassFixture<AgentFactory>, IClassFixture<
     }
 
     [Fact]
-    public async Task Deliver_ServerUp_EventStoredOnServerAndMarkedDelivered()
-    {
-        var eventId = await AcceptAsync(SourceClient(AgentFactory.SourceKey), NewSourceEvent());
-
-        await _agent.DeliverDueEventsAsync();
-
-        (await _server.CountEventsAsync(eventId)).ShouldBe(1);
-        (await _agent.FindOutboxEventAsync(eventId)).Status.ShouldBe(OutboxStatus.Delivered);
-    }
-
-    [Fact]
     public async Task Deliver_ServerDownThenBackUp_EventArrivesExactlyOnce()
     {
+        _agent.ServerConnection.Disconnect();
+
         var eventId = await AcceptAsync(SourceClient(AgentFactory.SourceKey), NewSourceEvent());
 
-        _agent.ServerConnection.Disconnect();
-        await _agent.DeliverDueEventsAsync();
-
-        var waiting = await _agent.FindOutboxEventAsync(eventId);
-        waiting.Status.ShouldBe(OutboxStatus.Pending);
-        waiting.AttemptCount.ShouldBe(1);
+        (await Eventually.TrueAsync(async () => (await _agent.FindOutboxEventAsync(eventId)).AttemptCount == 1)).ShouldBeTrue();
+        (await _agent.FindOutboxEventAsync(eventId)).Status.ShouldBe(OutboxStatus.Pending);
         (await _server.CountEventsAsync(eventId)).ShouldBe(0);
 
         _agent.ServerConnection.Connect(_server.Server.CreateHandler());
-        _agent.Clock.Advance(waiting.NextAttemptAt - _agent.Clock.GetUtcNow());
-        await _agent.DeliverDueEventsAsync();
-        await _agent.DeliverDueEventsAsync();
 
-        (await _agent.FindOutboxEventAsync(eventId)).Status.ShouldBe(OutboxStatus.Delivered);
+        // Moving the clock lets the poll fire and the retry delay pass.
+        var delivered = await Eventually.TrueAsync(
+            async () => (await _agent.FindOutboxEventAsync(eventId)).Status == OutboxStatus.Delivered,
+            betweenChecks: () => _agent.Clock.Advance(AgentFactory.PollInterval));
+
+        delivered.ShouldBeTrue();
         (await _server.CountEventsAsync(eventId)).ShouldBe(1);
     }
 
