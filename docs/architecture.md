@@ -104,11 +104,12 @@ erDiagram
         nvarchar Status
     }
     EventStatusHistory {
+        bigint Id PK
         uniqueidentifier EventId FK
         nvarchar FromStatus
         nvarchar ToStatus
         datetimeoffset ChangedAt
-        nvarchar ChangedByUserId
+        uniqueidentifier ChangedByUserId
     }
     OutboxEvents {
         uniqueidentifier EventId PK
