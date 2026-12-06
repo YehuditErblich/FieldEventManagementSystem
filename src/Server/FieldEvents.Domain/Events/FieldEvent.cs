@@ -40,6 +40,11 @@ public sealed class FieldEvent
 
     public EventStatus Status { get; private set; }
 
+    public EventPriority Priority { get; private set; }
+
+    /// <summary>The technician who holds the event; null until it is assigned.</summary>
+    public Guid? AssignedTechnicianId { get; private set; }
+
     public IReadOnlyCollection<EventStatusHistory> StatusHistory => _statusHistory;
 
     /// <summary>Creates an event that has just arrived from a source. Every new event starts as <see cref="EventStatus.New"/>.</summary>
@@ -63,5 +68,15 @@ public sealed class FieldEvent
 
         _statusHistory.Add(EventStatusHistory.Record(Id, Status, to, changedAt, changedByUserId));
         Status = to;
+    }
+
+    /// <summary>
+    /// Assigns the event to a technician, or transfers it when it is already assigned (Assigned -> Assigned).
+    /// The state machine decides whether that is allowed, so a closed or in-progress event cannot be reassigned.
+    /// </summary>
+    public void AssignTo(Guid technicianId, Guid dispatcherId, DateTimeOffset assignedAt)
+    {
+        Transition(EventStatus.Assigned, dispatcherId, assignedAt);
+        AssignedTechnicianId = technicianId;
     }
 }
