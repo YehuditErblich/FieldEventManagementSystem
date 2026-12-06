@@ -16,7 +16,8 @@ Every architectural decision is documented with alternatives and trade-offs (see
 ## Solution layout
 ```
 src/
-  Contracts/FieldEvents.Contracts/   DTOs of the Agent <-> Server contract. No dependencies.
+  Contracts/FieldEvents.Contracts/   DTOs and validator of the Agent <-> Server contract. Depends only on FluentValidation.
+  Shared/FieldEvents.Hosting/        Hosting helpers used by both Agent and Server: secrets file, API key hashing, ProblemDetails.
   Agent/FieldEvents.Agent/           Ingestion/, Outbox/, Delivery/, Sources/
   Server/
     FieldEvents.Domain/              entities, enums, value objects, state machine. No dependencies.

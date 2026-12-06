@@ -36,6 +36,12 @@ flowchart LR
 - **Why:** one definition, compile-time safety on both sides, no code generation step.
 - **Trade-offs:** the Agent and the Server must be deployed with compatible versions. Revisit (versioned routes) if they are released independently.
 
+### Shared hosting helpers
+- **Decision:** a small `FieldEvents.Hosting` project with the secrets-file loader, API key hashing and comparison, and the ProblemDetails exception handler. The contract validator lives in `FieldEvents.Contracts`.
+- **Alternatives considered:** copy the code into the Agent and the Server.
+- **Why:** both hosts must behave identically (same key comparison, same error format, same validation rules), so an event the Agent accepts is never rejected by the Server for its content.
+- **Trade-offs:** one more project; it must stay limited to hosting concerns, never business logic.
+
 ## 3. The Agent
 ### Implementation
 - **Decision:** one ASP.NET Core project: an ingestion API plus a `BackgroundService` that delivers.
@@ -69,6 +75,8 @@ flowchart LR
 - **Alternatives considered:** an adapter per source (code change for every source); mapping with expressions or scripts.
 - **Why:** most sources need no code; the outbox holds only the shared format; declarative mapping cannot execute code.
 - **Trade-offs:** complex conversions still need code. Scope: mapping and adapters are a skeleton.
+- **Implemented now:** sources are registered in the secrets file (`Sources:Registered:<id>:KeyHash`); a source without `FieldMapping` uses `DirectFormatAdapter`.
+- **Skeleton:** `FieldMappingAdapter` throws `NotImplementedException`. To complete it: read each JSON path from `FieldMapping`, build `SourceEvent`, and return `400` when a required path is missing. Registration through an admin endpoint (issuing the key, storing its hash in a `Sources` table) replaces the configuration section.
 
 ## 4. Event state machine
 Defined once, in code, in the Domain (`EventStateMachine`). Every change is saved with time and user in `EventStatusHistory`.
