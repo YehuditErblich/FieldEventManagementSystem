@@ -62,7 +62,7 @@ public static class EventStateMachine
 - No status setter is public. No transition logic outside the Domain.
 
 ## Validation
-- FluentValidation for request DTOs, registered automatically; validated before the service runs.
+- FluentValidation for request DTOs, registered from the assembly. The service validates explicitly (`validator.ValidateAndThrowAsync`) as its first step, so validation runs the same way whatever calls the service; the exception handler maps the failure to `400`.
 - Domain invariants enforced inside entities (private setters, factory/behavior methods).
 
 ## Configuration
