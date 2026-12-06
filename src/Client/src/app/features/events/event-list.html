@@ -4,6 +4,9 @@
     <span class="status" [class.status-online]="realtime.connected()">
       {{ realtime.connected() ? 'Live' : 'Offline' }}
     </span>
+    @if (push.supported && push.permission() !== 'granted') {
+      <button type="button" class="btn" (click)="push.enable()">Enable notifications</button>
+    }
     <span class="muted">{{ userName() }}</span>
     <button type="button" class="btn" (click)="logout()">Sign out</button>
   </div>

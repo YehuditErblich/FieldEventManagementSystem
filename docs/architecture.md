@@ -16,10 +16,10 @@ flowchart LR
         API[Ingestion endpoint] --> APP[Application services]
         APP --> DB[(FieldEvents DB)]
         APP --> HUB[SignalR hub]
-        APP -.skeleton.-> PUSH[Web Push sender]
+        APP --> PUSH[Web Push sender]
     end
     HUB -- WSS + JWT --> UI[Angular client]
-    PUSH -.-> SW[Browser Service Worker]
+    PUSH -- VAPID, via the browser push service --> SW[Browser Service Worker]
 ```
 
 ## 2. Components
@@ -98,10 +98,11 @@ flowchart LR
 ### Switching between the two notification modes
 `NotificationService` decides per recipient at send time: connected -> SignalR; not connected -> Web Push. One recipient's failure is logged and never fails the others or the ingestion, because the event is already stored.
 
-### Browser closed - Web Push (skeleton)
-- **Decision:** Web Push with a Service Worker and VAPID keys. Each device of a user is a separate `PushSubscription` (endpoint, `p256dh`, `auth`), stored with `p256dh` and `auth` encrypted (AES-GCM). A click on the notification opens the URL in the message (`/events/{id}`).
-- **Alternatives considered:** SMS (cost, delay, phone numbers to manage); push of an installed mobile app (requires building an app).
-- **Skeleton:** `IPushSender` (`WebPushSender`) and `IPushSubscriptionStore` throw `NotImplementedException`. To complete: a subscribe endpoint, a `PushSubscriptions` table, VAPID signing, and removing subscriptions the push service reports as gone (404/410).
+### Browser closed - Web Push
+- **Decision:** Web Push with a Service Worker (`public/push-sw.js`) and VAPID keys. The dispatcher clicks "Enable notifications"; the browser subscribes with the Server's public key (`GET api/push/public-key`) and posts the subscription (`POST api/push/subscriptions`). Each device is a separate row in `PushSubscriptions` (unique `Endpoint`), with `p256dh` and `auth` encrypted (AES-GCM). A click on the notification opens the URL in the message.
+- **Alternatives considered:** SMS (cost, delay, phone numbers to manage); push of an installed mobile app (requires building an app); a hand-written VAPID/encryption implementation (security-sensitive code with no benefit over the `Lib.Net.Http.WebPush` library).
+- **Expired subscriptions:** when the push service answers 404/410, the subscription is deleted, so a reset browser does not cause a failed send on every event.
+- **Trade-offs:** the push goes through the browser vendor's push service (its availability is outside our control), and the payload is limited to a short title, body and URL.
 - **Closing a window vs exiting the browser:** after the last tab is closed, the browser still runs the Service Worker and shows the push. If the browser process is fully exited, most operating systems deliver the push when the browser starts again (desktop browsers can be set to keep running in the background).
 
 ### Missed messages
@@ -183,7 +184,7 @@ erDiagram
 | Server | The Agent keeps accepting events into its outbox and retries until the Server is back; each event arrives once (idempotent `EventId`). |
 | Agent | Sources get no `202` and must resend; nothing accepted earlier is lost (it is in the outbox). |
 | SQL Server instance | Both the Agent and the Server stop accepting events (shared-instance trade-off). |
-| Browser closed | Web Push through the Service Worker (skeleton). |
+| Browser closed | Web Push through the Service Worker. |
 | Client connection lost | SignalR reconnects automatically, then the list is reloaded over HTTP. |
 
 ## 8. Trade-offs and known limitations
@@ -201,7 +202,7 @@ erDiagram
 | Assignment, transfer, technician request (`IAssignmentService`) | Skeleton | Load the event, call `FieldEvent.Transition`, set `AssignedTechnicianId`, save, notify both technicians through `INotificationService` |
 | Status change, priority, notes, history (`IEventUpdateService`) | Skeleton | Same pattern; ownership check: a technician may change only events assigned to them |
 | Technician board (`ITechnicianBoard`) | Skeleton | Technicians from `Users` + `IConnectionTracker.IsConnected` + active event count in one SQL query |
-| Web Push (`IPushSender`, `IPushSubscriptionStore`, subscribe endpoint) | Skeleton | See section 3a |
+| Web Push for a dispatcher whose browser is closed | Implemented | - |
 | Field mapping (`FieldMappingAdapter`) | Skeleton | See section 3 |
 | Technician screen in Angular | Not built | A lazy-loaded `features/technician` route using the same `RealtimeService` |
 

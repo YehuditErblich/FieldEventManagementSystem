@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { PushService } from '../../core/push/push.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { FieldEvent } from './event.models';
 import { EventsApi } from './events.api';
@@ -22,6 +23,7 @@ export class EventList implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly realtime = inject(RealtimeService);
+  protected readonly push = inject(PushService);
   protected readonly userName = this.auth.userName;
   protected readonly events = signal<FieldEvent[]>([]);
   protected readonly newEventIds = signal<ReadonlySet<string>>(new Set());
