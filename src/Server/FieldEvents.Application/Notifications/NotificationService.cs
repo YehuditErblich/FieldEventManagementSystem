@@ -17,6 +17,9 @@ public sealed partial class NotificationService(
     IPushSender push,
     ILogger<NotificationService> logger) : INotificationService
 {
+    private const string DispatcherEventsUrl = "/events";
+    private const string SkeletonMessage = "Assignment and update notifications are a skeleton - see docs/architecture.md.";
+
     public async Task NotifyEventCreatedAsync(EventResponse fieldEvent, CancellationToken cancellationToken)
     {
         var dispatcherIds = await db.Users
@@ -39,13 +42,27 @@ public sealed partial class NotificationService(
         }
     }
 
+    public Task NotifyEventAssignedAsync(EventResponse fieldEvent, Guid technicianId, CancellationToken cancellationToken) =>
+        throw new NotImplementedException(SkeletonMessage);
+
+    public Task NotifyEventTransferredAsync(
+        EventResponse fieldEvent,
+        Guid fromTechnicianId,
+        Guid toTechnicianId,
+        CancellationToken cancellationToken) =>
+        throw new NotImplementedException(SkeletonMessage);
+
+    public Task NotifyTechnicianUpdateAsync(EventResponse fieldEvent, string update, CancellationToken cancellationToken) =>
+        throw new NotImplementedException(SkeletonMessage);
+
     private Task NotifyAsync(Guid dispatcherId, EventResponse fieldEvent, CancellationToken cancellationToken) =>
         connections.IsConnected(dispatcherId)
             ? realtime.EventCreatedAsync(dispatcherId, fieldEvent, cancellationToken)
             : push.SendAsync(dispatcherId, NewEventMessage(fieldEvent), cancellationToken);
 
+    // A click opens the dispatcher's active list, where the new event is at the top.
     private static PushMessage NewEventMessage(EventResponse fieldEvent) =>
-        new($"New event: {fieldEvent.Title}", fieldEvent.Location, $"/events/{fieldEvent.Id}");
+        new($"New event: {fieldEvent.Title}", fieldEvent.Location, DispatcherEventsUrl);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Notification about event {EventId} to user {UserId} failed")]
     private partial void LogNotificationFailed(Exception exception, Guid eventId, Guid userId);
