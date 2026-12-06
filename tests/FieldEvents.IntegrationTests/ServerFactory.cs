@@ -1,4 +1,7 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using FieldEvents.Api.Controllers;
+using FieldEvents.Application.Users;
 using FieldEvents.Hosting;
 using FieldEvents.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -33,6 +36,15 @@ public sealed class ServerFactory : WebApplicationFactory<IngestionController>, 
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
+
+    public async Task<HttpClient> CreateDispatcherClientAsync()
+    {
+        var client = CreateClient();
+        var login = await client.PostAsJsonAsync("api/auth/login", new LoginRequest(DispatcherUserName, DispatcherPassword));
+        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
 
     public async Task<int> CountEventsAsync(Guid eventId)
     {

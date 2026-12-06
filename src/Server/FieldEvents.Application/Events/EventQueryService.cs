@@ -25,4 +25,20 @@ public sealed class EventQueryService(IAppDbContext db)
             .Select(EventMapping.Projection)
             .ToListAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Every status change of one event, oldest first, with the name of the user who made it.
+    /// Empty for an unknown event or one that has not changed since it arrived.
+    /// </summary>
+    public async Task<IReadOnlyList<EventStatusHistoryResponse>> GetHistoryAsync(Guid eventId, CancellationToken cancellationToken) =>
+        await db.Events
+            .AsNoTracking()
+            .Where(e => e.Id == eventId)
+            .SelectMany(e => e.StatusHistory)
+            .Join(db.Users, h => h.ChangedByUserId, u => u.Id, (h, u) => new { Change = h, u.UserName })
+            .OrderBy(x => x.Change.ChangedAt)
+            .ThenBy(x => x.Change.Id)
+            .Select(x => new EventStatusHistoryResponse(
+                x.Change.FromStatus.ToString(), x.Change.ToStatus.ToString(), x.Change.ChangedAt, x.UserName))
+            .ToListAsync(cancellationToken);
 }
