@@ -1,0 +1,19 @@
+@if (history.error()) {
+  <p class="alert alert-danger" role="alert">The history could not be loaded.</p>
+} @else if (history.hasValue()) {
+  <ol class="history">
+    @for (change of history.value(); track $index) {
+      <li>
+        <span class="badge">{{ change.fromStatus }}</span> &rarr;
+        <span class="badge">{{ change.toStatus }}</span>
+        <span class="muted"
+          >{{ change.changedAt | date: 'short' }} &middot; {{ change.changedBy }}</span
+        >
+      </li>
+    } @empty {
+      <li class="muted">No status changes yet - the event is still New.</li>
+    }
+  </ol>
+} @else {
+  <p class="muted">Loading history...</p>
+}
