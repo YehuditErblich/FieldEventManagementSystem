@@ -8,19 +8,21 @@ using System.Text.Json;
 namespace FieldEvents.Agent.Delivery;
 
 /// <summary>
-/// Sends pending outbox events to the Server. Each event is sent outside any transaction and keeps its EventId on
-/// every attempt, so a retry after a lost response is harmless (the Server is idempotent on EventId).
+/// Sends pending outbox events to the Server. A new event is sent immediately (ingestion wakes the worker through
+/// <see cref="DeliverySignal"/>); the poll interval only paces retries and picks up events left from before a restart.
+/// Each event is sent outside any transaction and keeps its EventId on every attempt, so a retry after a lost response
+/// is harmless (the Server is idempotent on EventId).
 /// </summary>
 public sealed partial class DeliveryWorker(
     IServiceScopeFactory scopeFactory,
+    DeliverySignal signal,
     IOptions<DeliveryOptions> options,
     TimeProvider timeProvider,
     ILogger<DeliveryWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(options.Value.PollInterval, timeProvider);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
@@ -28,13 +30,30 @@ public sealed partial class DeliveryWorker(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                // E.g. the Agent database is briefly unavailable: the next tick tries again instead of stopping the Agent.
+                // E.g. the Agent database is briefly unavailable: the next cycle tries again instead of stopping the Agent.
                 LogCycleFailed(exception);
             }
+
+            await WaitForWorkAsync(stoppingToken);
         }
     }
 
-    public async Task DeliverDueEventsAsync(CancellationToken cancellationToken)
+    /// <summary>Waits until a new event is saved or the poll interval passes, whichever comes first.</summary>
+    private async Task WaitForWorkAsync(CancellationToken stoppingToken)
+    {
+        using var pollTimeout = new CancellationTokenSource(options.Value.PollInterval, timeProvider);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, pollTimeout.Token);
+        try
+        {
+            await signal.WaitAsync(wait.Token);
+        }
+        catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+        {
+            // The poll interval passed with no new event: time to check for due retries.
+        }
+    }
+
+    private async Task DeliverDueEventsAsync(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AgentDbContext>();

@@ -44,8 +44,8 @@ builder.Services.AddHttpClient<ServerClient>((provider, client) =>
     client.Timeout = delivery.RequestTimeout;
     client.DefaultRequestHeaders.Add(IngestionApi.ApiKeyHeader, provider.GetRequiredService<IOptions<AgentAuthOptions>>().Value.ApiKey);
 });
-builder.Services.AddSingleton<DeliveryWorker>();
-builder.Services.AddHostedService(provider => provider.GetRequiredService<DeliveryWorker>());
+builder.Services.AddSingleton<DeliverySignal>();
+builder.Services.AddHostedService<DeliveryWorker>();
 
 var app = builder.Build();
 
