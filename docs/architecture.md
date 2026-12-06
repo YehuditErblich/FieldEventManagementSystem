@@ -184,6 +184,38 @@ erDiagram
 - At-least-once delivery from the Agent; exactly-once storage comes from Server idempotency.
 - In-memory connection tracking works for a single Server instance; several instances need a backplane.
 - Local development and integration tests use a local SQL Server instance; Docker is not required.
+- No refresh token: the user signs in again after 30 minutes.
+- Sources are registered in configuration, not through an admin screen.
 
-## 9. Bonus: offline support
-To be written in the documentation story.
+## 9. Implemented vs skeleton
+| Area | State | How it would be completed |
+|---|---|---|
+| Source -> Agent -> Server -> DB -> dispatcher (SignalR) | Implemented, tested end to end | - |
+| State machine + status history | Implemented in the Domain, unit tested | Expose through `IEventUpdateService` |
+| Assignment, transfer, technician request (`IAssignmentService`) | Skeleton | Load the event, call `FieldEvent.Transition`, set `AssignedTechnicianId`, save, notify both technicians through `INotificationService` |
+| Status change, priority, notes, history (`IEventUpdateService`) | Skeleton | Same pattern; ownership check: a technician may change only events assigned to them |
+| Technician board (`ITechnicianBoard`) | Skeleton | Technicians from `Users` + `IConnectionTracker.IsConnected` + active event count in one SQL query |
+| Web Push (`IPushSender`, `IPushSubscriptionStore`, subscribe endpoint) | Skeleton | See section 3a |
+| Field mapping (`FieldMappingAdapter`) | Skeleton | See section 3 |
+| Technician screen in Angular | Not built | A lazy-loaded `features/technician` route using the same `RealtimeService` |
+
+Skeleton endpoints already carry their final authorization (dispatcher vs technician policy), so permissions are enforced by the Server from day one; calling them returns 500 until the service is implemented.
+
+## 10. Bonus: offline support (design only)
+### What is stored on the device
+- The technician's assigned events and their latest known state, in **IndexedDB** (structured, large enough, survives restarts; `localStorage` is too small and synchronous).
+- An **outbox of actions** taken while offline (status change, note), each with a client-generated `ActionId`, the event id, the status the technician saw (`BaseStatus`), and the time.
+- The app shell is cached by the **Service Worker**, so the screen opens without a network.
+
+### Synchronization when the connection returns
+1. The client sends the outbox in order to a sync endpoint. `ActionId` makes each action idempotent - the same pattern as the Agent's `EventId`.
+2. The Server applies each action through the same state machine, so an offline action can never skip the rules.
+3. The client then reloads its events over HTTP and reconnects SignalR, as after any reconnect.
+
+### Conflicts (the event changed on the Server and offline)
+- Each action carries `BaseStatus`. If the event's current status still equals it, the action applies.
+- If not, the Server checks whether the transition is still valid from the current status:
+  - valid and harmless (e.g. a note, or InProgress -> Closed when it is still InProgress) -> apply;
+  - invalid (e.g. the dispatcher cancelled or transferred the event meanwhile) -> **reject** and return the current state. The dispatcher's decision wins, because they own assignment.
+- Rejected actions are shown to the technician with the reason, never silently dropped. Notes are append-only, so they never conflict.
+- **Trade-off:** "server wins on conflict" is simple and safe for a lifecycle with clear ownership; a field-level merge (CRDT-style) is not justified for small status updates.
