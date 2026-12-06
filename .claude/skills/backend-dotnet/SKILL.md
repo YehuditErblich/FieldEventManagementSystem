@@ -58,7 +58,7 @@ public static class EventStateMachine
 }
 ```
 - `Assigned -> Assigned` is a transfer to another technician.
-- The entity changes status only through `Event.Transition(to, userId, now)`: it checks `CanTransition`, throws `InvalidStatusTransitionException` if not allowed, updates `Status`, and adds an `EventStatusHistory` record (from, to, `ChangedAt`, `ChangedByUserId`).
+- The entity changes status only through `FieldEvent.Transition(to, userId, now)`: it checks `CanTransition`, throws `InvalidStatusTransitionException` if not allowed, updates `Status`, and adds an `EventStatusHistory` record (from, to, `ChangedAt`, `ChangedByUserId`).
 - No status setter is public. No transition logic outside the Domain.
 
 ## Validation
