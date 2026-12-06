@@ -11,5 +11,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FieldEvents.IntegrationTests/FieldEvents.IntegrationTests.csproj" />
+    <Project Path="tests/FieldEvents.UnitTests/FieldEvents.UnitTests.csproj" />
   </Folder>
 </Solution>
