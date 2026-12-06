@@ -16,6 +16,10 @@ export class AuthService {
   private readonly session = signal<LoginResponse | null>(readSession());
 
   readonly userName = computed(() => this.session()?.userName ?? null);
+  readonly role = computed(() => this.session()?.role ?? null);
+
+  /** Each user type has its own screen. */
+  readonly homePath = computed(() => (this.role() === 'Technician' ? '/technician' : '/events'));
   readonly isLoggedIn = computed(() => {
     const session = this.session();
     return session !== null && new Date(session.expiresAt) > new Date();

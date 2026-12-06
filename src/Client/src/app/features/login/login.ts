@@ -31,7 +31,7 @@ export class Login {
     this.submitting.set(true);
     this.error.set(null);
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => void this.router.navigate(['/events']),
+      next: () => void this.router.navigate([this.auth.homePath()]),
       error: () => {
         this.error.set('Incorrect user name or password.');
         this.submitting.set(false);
