@@ -41,6 +41,15 @@ One ASP.NET Core project (`src/Agent/FieldEvents.Agent`): an ingestion API and a
 - Authenticates to the Server with the Agent key from the secrets file (skill `security`).
 
 ## Adding a source
-- Register the source and issue its key; store only the hash.
-- If its format differs, add an `ISourceAdapter` that maps it to the shared model.
+Three levels, choose the lowest that works:
+| Source format | What is needed |
+|---|---|
+| Already the Agent format | Registration only |
+| Different field names or structure | Registration with a field mapping (e.g. `Title` <- `$.alarm.name`), no code |
+| Real conversion (XML, unit or value conversion, special date format) | An `ISourceAdapter` in code |
+
+- Registration issues the source key; only its hash is stored.
+- Mapping is applied at ingestion, **before** the outbox save: an unmappable event gets `400` at once, the outbox holds only the shared format, and a mapping change never affects events already waiting.
+- Mapping is declarative only - one JSON path per target field, no expressions, no executable code. Anything beyond that is an adapter.
 - The pipeline (outbox, delivery) never changes for a new source.
+- Scope: the implemented flow uses a direct-format source. Field mapping and adapters are **skeleton** (registration model with mapping fields, interfaces, stubs, documented).

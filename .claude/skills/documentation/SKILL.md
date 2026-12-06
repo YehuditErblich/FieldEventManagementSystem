@@ -36,6 +36,7 @@ description: Documentation rules - architecture document structure, decision rec
 | Notification when browser is closed | Web Push with Service Worker and VAPID; one subscription per device | SMS (cost, delay); native app push (requires an app). Explain closing a window vs fully exiting the browser |
 | Connection state | In-memory SignalR connection tracking per `UserId` | Limitation: multiple servers need a backplane |
 | Retries | `NextAttemptAt` column in the outbox, no Polly | Polly (in-process retries do not survive restarts) |
+| Adding a source | Three levels: direct format, declarative field mapping at registration, `ISourceAdapter` in code; mapping applied before the outbox | Adapter per source only (code change for every source); mapping with expressions/scripts (security risk, hard to test) |
 | Shared contract | `FieldEvents.Contracts` project | Duplicated DTOs in Agent and Server |
 
 ## README.md
