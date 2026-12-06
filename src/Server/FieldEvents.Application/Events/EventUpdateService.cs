@@ -14,7 +14,4 @@ public sealed class EventUpdateService : IEventUpdateService
 
     public Task AddNoteAsync(Guid eventId, string text, Guid technicianId, CancellationToken cancellationToken) =>
         throw new NotImplementedException(Message);
-
-    public Task<IReadOnlyList<EventStatusHistoryResponse>> GetHistoryAsync(Guid eventId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException(Message);
 }

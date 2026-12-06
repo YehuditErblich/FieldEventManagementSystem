@@ -19,7 +19,12 @@
 
   <div class="field">
     <label for="description">Description (optional)</label>
-    <textarea id="description" rows="2" formControlName="description" [maxlength]="descriptionMaxLength"></textarea>
+    <textarea
+      id="description"
+      rows="2"
+      formControlName="description"
+      [maxlength]="descriptionMaxLength"
+    ></textarea>
   </div>
 
   @if (error(); as message) {

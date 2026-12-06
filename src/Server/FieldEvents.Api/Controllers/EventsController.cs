@@ -20,6 +20,10 @@ public sealed class EventsController(EventQueryService eventQueryService, Manual
         int pageSize = DefaultPageSize) =>
         Ok(await eventQueryService.ListActiveAsync(page, pageSize, cancellationToken));
 
+    [HttpGet("{eventId:guid}/history")]
+    public async Task<ActionResult<IReadOnlyList<EventStatusHistoryResponse>>> History(Guid eventId, CancellationToken cancellationToken) =>
+        Ok(await eventQueryService.GetHistoryAsync(eventId, cancellationToken));
+
     [HttpPost]
     public async Task<ActionResult<ReportedEventResponse>> Report(ManualEventRequest request, CancellationToken cancellationToken)
     {

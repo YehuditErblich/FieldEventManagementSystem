@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
@@ -7,11 +14,12 @@ import { PushService } from '../../core/push/push.service';
 import { RealtimeService } from '../../core/realtime/realtime.service';
 import { FieldEvent } from './event.models';
 import { EventsApi } from './events.api';
+import { EventHistory } from './event-history';
 import { ReportEventForm } from './report-event-form';
 
 @Component({
   selector: 'app-event-list',
-  imports: [DatePipe, ReportEventForm],
+  imports: [DatePipe, EventHistory, ReportEventForm],
   templateUrl: './event-list.html',
   styleUrl: './event-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +36,7 @@ export class EventList implements OnInit {
   protected readonly events = signal<FieldEvent[]>([]);
   protected readonly newEventIds = signal<ReadonlySet<string>>(new Set());
   protected readonly loadError = signal(false);
+  protected readonly openHistoryId = signal<string | null>(null);
 
   ngOnInit(): void {
     this.realtime.eventCreated
@@ -35,10 +44,17 @@ export class EventList implements OnInit {
       .subscribe((fieldEvent) => this.addLive(fieldEvent));
 
     // Anything that arrived while the connection was down is picked up by reloading the list.
-    this.realtime.reconnected.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+    this.realtime.reconnected
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.load());
 
     this.load();
     void this.realtime.start();
+  }
+
+  /** Shows the history of one event at a time; a second click on the same event hides it. */
+  protected toggleHistory(eventId: string): void {
+    this.openHistoryId.update((openId) => (openId === eventId ? null : eventId));
   }
 
   protected async logout(): Promise<void> {

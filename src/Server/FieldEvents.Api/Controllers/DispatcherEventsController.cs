@@ -40,8 +40,4 @@ public sealed class DispatcherEventsController(IAssignmentService assignments, I
         await updates.SetPriorityAsync(eventId, request.Priority, User.GetUserId(), cancellationToken);
         return NoContent();
     }
-
-    [HttpGet("history")]
-    public async Task<ActionResult<IReadOnlyList<EventStatusHistoryResponse>>> History(Guid eventId, CancellationToken cancellationToken) =>
-        Ok(await updates.GetHistoryAsync(eventId, cancellationToken));
 }

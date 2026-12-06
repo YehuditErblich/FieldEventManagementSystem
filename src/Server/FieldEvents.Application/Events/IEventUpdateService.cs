@@ -15,6 +15,4 @@ public interface IEventUpdateService
 
     /// <summary>Technician sends a note on an active event; the dispatchers are notified.</summary>
     Task AddNoteAsync(Guid eventId, string text, Guid technicianId, CancellationToken cancellationToken);
-
-    Task<IReadOnlyList<EventStatusHistoryResponse>> GetHistoryAsync(Guid eventId, CancellationToken cancellationToken);
 }

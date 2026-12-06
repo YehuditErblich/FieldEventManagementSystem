@@ -229,16 +229,16 @@ Planned with the notes skeleton: an append-only `EventNotes` table (`EventId`, `
 | Area | State | How it would be completed |
 |---|---|---|
 | Source -> Agent -> Server -> DB -> dispatcher (SignalR) | Implemented, tested end to end | - |
-| State machine + status history | Implemented in the Domain, unit tested | Expose through `IEventUpdateService` |
+| State machine + status history | Implemented in the Domain, unit tested; history read by `GET api/events/{id}/history` (oldest first, with the user name) | - |
 | Assignment and transfer in the Domain (`FieldEvent.AssignTo`, `AssignedTechnicianId`, `Priority`) | Implemented, unit tested, in the database | - |
 | Assignment, transfer, technician request, available events (`IAssignmentService`) | Skeleton | Load the event, call `FieldEvent.AssignTo`, save, then `INotificationService.NotifyEventAssignedAsync` / `NotifyEventTransferredAsync` (both technicians) |
-| Status change by a dispatcher (close, cancel) or a technician, priority, notes, history (`IEventUpdateService`) | Skeleton | Same pattern; ownership check: a technician may change only events assigned to them; notes go to an append-only `EventNotes` table and `NotifyTechnicianUpdateAsync` |
+| Status change by a dispatcher (close, cancel) or a technician, priority, notes (`IEventUpdateService`) | Skeleton | Same pattern; ownership check: a technician may change only events assigned to them; notes go to an append-only `EventNotes` table and `NotifyTechnicianUpdateAsync` |
 | Assignment and update notifications (`INotificationService`) | Skeleton (signatures) | Reuse the per-recipient routing of `NotifyEventCreatedAsync`: SignalR if connected, otherwise Web Push |
 | Technician board (`ITechnicianBoard`) | Skeleton | Technicians from `Users` + `IConnectionTracker.IsConnected` + their active events, in one SQL query |
 | Web Push for a dispatcher whose browser is closed | Implemented | - |
 | Field mapping (`FieldMappingAdapter`) | Skeleton | See section 3 |
 | Separate screen per user type, routing by role | Implemented (`roleGuard`); technician screen is a skeleton | List `GET api/technician/events` with status and note actions, live through the same `RealtimeService` |
-| Status history in the UI | Not built | An event details view calling `GET api/events/{id}/history` (a technician gets the same for their own events) |
+| Status history in the UI | Implemented on the dispatcher list (`EventHistory`, opened per row) | The technician screen reuses `EventHistory` for their own events, through a technician endpoint that checks ownership |
 
 Skeleton endpoints already carry their final authorization (dispatcher vs technician policy), so permissions are enforced by the Server from day one; calling them returns 500 until the service is implemented.
 

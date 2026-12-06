@@ -11,6 +11,14 @@ export interface FieldEvent {
   receivedAt: string;
 }
 
+/** Matches the Server's EventStatusHistoryResponse DTO. */
+export interface StatusChange {
+  fromStatus: string;
+  toStatus: string;
+  changedAt: string;
+  changedBy: string;
+}
+
 /** Matches the Server's ManualEventRequest DTO. */
 export interface ManualEventRequest {
   title: string;

@@ -28,6 +28,7 @@
         <th scope="col">Source</th>
         <th scope="col">Priority</th>
         <th scope="col">Status</th>
+        <th scope="col">History</th>
       </tr>
     </thead>
     <tbody>
@@ -43,11 +44,28 @@
           <td>{{ fieldEvent.location }}</td>
           <td>{{ fieldEvent.sourceId }}</td>
           <td>{{ fieldEvent.priority }}</td>
-          <td><span class="badge">{{ fieldEvent.status }}</span></td>
+          <td>
+            <span class="badge">{{ fieldEvent.status }}</span>
+          </td>
+          <td>
+            <button
+              type="button"
+              class="btn"
+              [attr.aria-expanded]="openHistoryId() === fieldEvent.id"
+              (click)="toggleHistory(fieldEvent.id)"
+            >
+              {{ openHistoryId() === fieldEvent.id ? 'Hide' : 'Show' }}
+            </button>
+          </td>
         </tr>
+        @if (openHistoryId() === fieldEvent.id) {
+          <tr>
+            <td colspan="7"><app-event-history [eventId]="fieldEvent.id" /></td>
+          </tr>
+        }
       } @empty {
         <tr>
-          <td colspan="6" class="muted">No active events.</td>
+          <td colspan="7" class="muted">No active events.</td>
         </tr>
       }
     </tbody>

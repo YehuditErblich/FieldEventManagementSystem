@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { FieldEvent, ManualEventRequest, ReportedEvent } from './event.models';
+import { FieldEvent, ManualEventRequest, ReportedEvent, StatusChange } from './event.models';
 
 @Injectable({ providedIn: 'root' })
 export class EventsApi {
@@ -15,5 +15,9 @@ export class EventsApi {
 
   report(request: ManualEventRequest): Observable<ReportedEvent> {
     return this.http.post<ReportedEvent>(this.eventsUrl, request);
+  }
+
+  history(eventId: string): Observable<StatusChange[]> {
+    return this.http.get<StatusChange[]>(`${this.eventsUrl}/${eventId}/history`);
   }
 }

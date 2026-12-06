@@ -1,7 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using FieldEvents.Application.Users;
 using Shouldly;
 
 namespace FieldEvents.IntegrationTests.Authorization;
@@ -12,7 +9,7 @@ public sealed class RoleSeparationTests(ServerFactory server) : IClassFixture<Se
     [Fact]
     public async Task TechnicianEndpoint_CalledByDispatcher_ReturnsForbidden()
     {
-        var client = await DispatcherClientAsync();
+        var client = await server.CreateDispatcherClientAsync();
 
         var response = await client.GetAsync("api/technician/events");
 
@@ -28,15 +25,5 @@ public sealed class RoleSeparationTests(ServerFactory server) : IClassFixture<Se
         var response = await server.CreateClient().GetAsync(route);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-    }
-
-    private async Task<HttpClient> DispatcherClientAsync()
-    {
-        var client = server.CreateClient();
-        var login = await client.PostAsJsonAsync(
-            "api/auth/login", new LoginRequest(ServerFactory.DispatcherUserName, ServerFactory.DispatcherPassword));
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return client;
     }
 }
