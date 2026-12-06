@@ -1,4 +1,7 @@
 using FieldEvents.Application.Common;
+using FieldEvents.Application.Notifications;
+using FieldEvents.Hosting;
+using FieldEvents.Infrastructure.Notifications;
 using FieldEvents.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -14,10 +17,12 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException(
-                $"Connection string '{ConnectionStringName}' is missing. Set it in the secrets file (FIELDEVENTS_SECRETS_PATH).");
+                $"Connection string '{ConnectionStringName}' is missing. Set it in the secrets file ({SecretsConfiguration.PathVariable}).");
 
         return services
             .AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString))
-            .AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
+            .AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>())
+            .AddSingleton<IPushSender, WebPushSender>()
+            .AddSingleton<IPushSubscriptionStore, PushSubscriptionStore>();
     }
 }
