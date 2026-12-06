@@ -19,6 +19,10 @@ public sealed class TechnicianEventsController(IAssignmentService assignments, I
     public async Task<ActionResult<IReadOnlyList<EventResponse>>> ListMine(CancellationToken cancellationToken) =>
         Ok(await assignments.ListAssignedAsync(User.GetUserId(), cancellationToken));
 
+    [HttpGet("available")]
+    public async Task<ActionResult<IReadOnlyList<EventResponse>>> ListAvailable(CancellationToken cancellationToken) =>
+        Ok(await assignments.ListUnassignedAsync(cancellationToken));
+
     [HttpPost("{eventId:guid}/request")]
     public async Task<IActionResult> RequestToTake(Guid eventId, CancellationToken cancellationToken)
     {
