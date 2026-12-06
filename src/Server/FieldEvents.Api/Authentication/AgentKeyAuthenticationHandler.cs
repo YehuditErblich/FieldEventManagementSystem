@@ -1,8 +1,7 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
 using FieldEvents.Contracts.Events;
+using FieldEvents.Hosting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
@@ -18,7 +17,7 @@ public sealed class AgentKeyAuthenticationHandler(
 {
     public const string SchemeName = "AgentKey";
 
-    private readonly byte[] _expectedKey = Encoding.UTF8.GetBytes(agentAuthOptions.Value.ApiKey);
+    private readonly byte[] _expectedKeyHash = ApiKeys.Hash(agentAuthOptions.Value.ApiKey);
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -27,8 +26,7 @@ public sealed class AgentKeyAuthenticationHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        // Constant-time comparison, so response timing does not reveal how much of the key matched.
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(providedKey.ToString()), _expectedKey))
+        if (!ApiKeys.Matches(providedKey.ToString(), _expectedKeyHash))
         {
             return Task.FromResult(AuthenticateResult.Fail("Invalid agent key."));
         }

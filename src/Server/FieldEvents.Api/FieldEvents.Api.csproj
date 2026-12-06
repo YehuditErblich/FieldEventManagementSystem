@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\FieldEvents.Application\FieldEvents.Application.csproj" />
     <ProjectReference Include="..\FieldEvents.Infrastructure\FieldEvents.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Shared\FieldEvents.Hosting\FieldEvents.Hosting.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">

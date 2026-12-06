@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using FieldEvents.Contracts.Events;
-using FieldEvents.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace FieldEvents.IntegrationTests.Ingestion;
@@ -21,7 +18,7 @@ public sealed class IngestionEndpointTests(ServerFactory factory) : IClassFixtur
 
         first.StatusCode.ShouldBe(HttpStatusCode.Created);
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await CountStoredAsync(request.EventId)).ShouldBe(1);
+        (await factory.CountEventsAsync(request.EventId)).ShouldBe(1);
     }
 
     [Theory]
@@ -34,7 +31,7 @@ public sealed class IngestionEndpointTests(ServerFactory factory) : IClassFixtur
         var response = await CreateClient(agentKey).PostAsJsonAsync(IngestionApi.EventsRoute, request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await CountStoredAsync(request.EventId)).ShouldBe(0);
+        (await factory.CountEventsAsync(request.EventId)).ShouldBe(0);
     }
 
     [Fact]
@@ -45,7 +42,7 @@ public sealed class IngestionEndpointTests(ServerFactory factory) : IClassFixtur
         var response = await CreateClient(ServerFactory.AgentKey).PostAsJsonAsync(IngestionApi.EventsRoute, request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await CountStoredAsync(request.EventId)).ShouldBe(0);
+        (await factory.CountEventsAsync(request.EventId)).ShouldBe(0);
     }
 
     private static IngestEventRequest NewRequest() => new(
@@ -66,12 +63,5 @@ public sealed class IngestionEndpointTests(ServerFactory factory) : IClassFixtur
         }
 
         return client;
-    }
-
-    private async Task<int> CountStoredAsync(Guid eventId)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        return await db.Events.CountAsync(e => e.Id == eventId);
     }
 }

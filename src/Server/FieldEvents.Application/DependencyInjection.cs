@@ -1,4 +1,5 @@
 using FieldEvents.Application.Events;
+using FieldEvents.Contracts.Events;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 

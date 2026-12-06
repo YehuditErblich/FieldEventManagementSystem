@@ -1,7 +1,6 @@
-using FieldEvents.Contracts.Events;
 using FluentValidation;
 
-namespace FieldEvents.Application.Events;
+namespace FieldEvents.Contracts.Events;
 
 public sealed class IngestEventRequestValidator : AbstractValidator<IngestEventRequest>
 {

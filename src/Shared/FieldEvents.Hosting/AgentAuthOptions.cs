@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace FieldEvents.Api.Authentication;
+namespace FieldEvents.Hosting;
 
 public sealed class AgentAuthOptions
 {
