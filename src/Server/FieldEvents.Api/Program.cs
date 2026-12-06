@@ -61,7 +61,8 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder(Policies.UserScheme).RequireAuthenticatedUser().Build())
-    .AddPolicy(Policies.Dispatcher, policy => policy.RequireRole(nameof(UserRole.Dispatcher)));
+    .AddPolicy(Policies.Dispatcher, policy => policy.RequireRole(nameof(UserRole.Dispatcher)))
+    .AddPolicy(Policies.Technician, policy => policy.RequireRole(nameof(UserRole.Technician)));
 
 builder.Services.AddRateLimiter(limiter =>
 {
