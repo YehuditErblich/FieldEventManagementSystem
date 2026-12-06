@@ -1,24 +1,24 @@
 <form class="card report-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <h2>Report an event</h2>
+  <h2>דיווח על אירוע</h2>
 
   <div class="field">
-    <label for="title">Title</label>
+    <label for="title">כותרת</label>
     <input id="title" type="text" formControlName="title" [maxlength]="titleMaxLength" />
     @if (form.controls.title.touched && form.controls.title.invalid) {
-      <span class="field-error">Title is required.</span>
+      <span class="field-error">יש להזין כותרת.</span>
     }
   </div>
 
   <div class="field">
-    <label for="location">Location</label>
+    <label for="location">מיקום</label>
     <input id="location" type="text" formControlName="location" [maxlength]="locationMaxLength" />
     @if (form.controls.location.touched && form.controls.location.invalid) {
-      <span class="field-error">Location is required.</span>
+      <span class="field-error">יש להזין מיקום.</span>
     }
   </div>
 
   <div class="field">
-    <label for="description">Description (optional)</label>
+    <label for="description">תיאור (לא חובה)</label>
     <textarea
       id="description"
       rows="2"
@@ -31,8 +31,8 @@
     <p class="alert alert-danger" role="alert">{{ message }}</p>
   }
   @if (sent()) {
-    <p class="muted" role="status">Event sent.</p>
+    <p class="muted" role="status">האירוע נשלח.</p>
   }
 
-  <button type="submit" class="btn btn-primary" [disabled]="submitting()">Send</button>
+  <button type="submit" class="btn btn-primary" [disabled]="submitting()">שליחה</button>
 </form>

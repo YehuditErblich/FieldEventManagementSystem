@@ -33,7 +33,7 @@ export class Login {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => void this.router.navigate([this.auth.homePath()]),
       error: () => {
-        this.error.set('Incorrect user name or password.');
+        this.error.set('שם המשתמש או הסיסמה שגויים.');
         this.submitting.set(false);
       },
     });

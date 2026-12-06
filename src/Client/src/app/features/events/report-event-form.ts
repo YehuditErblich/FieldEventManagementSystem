@@ -52,7 +52,7 @@ export class ReportEventForm {
         this.submitting.set(false);
       },
       error: () => {
-        this.error.set('The event could not be sent. Please try again.');
+        this.error.set('לא ניתן היה לשלוח את האירוע. נסו שוב.');
         this.submitting.set(false);
       },
     });

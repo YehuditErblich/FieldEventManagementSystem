@@ -15,7 +15,7 @@ public sealed class PushSubscriptionValidator : AbstractValidator<PushSubscripti
             .NotEmpty()
             .MaximumLength(EndpointMaxLength)
             .Must(endpoint => Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
-            .WithMessage("Endpoint must be an absolute HTTPS URL.");
+            .WithMessage("כתובת ה-Endpoint חייבת להיות כתובת HTTPS מלאה.");
         RuleFor(s => s.P256dh).NotEmpty().MaximumLength(KeyMaxLength);
         RuleFor(s => s.Auth).NotEmpty().MaximumLength(KeyMaxLength);
     }

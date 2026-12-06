@@ -15,11 +15,12 @@ import { RealtimeService } from '../../core/realtime/realtime.service';
 import { FieldEvent } from './event.models';
 import { EventsApi } from './events.api';
 import { EventHistory } from './event-history';
+import { EventLabelPipe } from './event-labels.pipe';
 import { ReportEventForm } from './report-event-form';
 
 @Component({
   selector: 'app-event-list',
-  imports: [DatePipe, EventHistory, ReportEventForm],
+  imports: [DatePipe, EventHistory, EventLabelPipe, ReportEventForm],
   templateUrl: './event-list.html',
   styleUrl: './event-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
