@@ -23,6 +23,7 @@ public static class DependencyInjection
             .AddScoped<ManualReportService>()
             .AddScoped<AuthService>()
             .AddScoped<INotificationService, NotificationService>()
+            .AddScoped<PushSubscriptionService>()
             .AddScoped<IAssignmentService, AssignmentService>()
             .AddScoped<IEventUpdateService, EventUpdateService>()
             .AddScoped<ITechnicianBoard, TechnicianBoard>();
