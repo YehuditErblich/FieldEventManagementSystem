@@ -46,6 +46,9 @@ public sealed class ServerFactory : WebApplicationFactory<IngestionController>, 
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("AgentAuth:ApiKey", AgentKey);
         builder.UseSetting("Jwt:SigningKey", "integration-tests-jwt-signing-key-0123456789abcdef");
+        builder.UseSetting("Encryption:Key", Convert.ToBase64String(new byte[32]));
+        builder.UseSetting("Vapid:PublicKey", "BKy9rkz4jrzUe3DSn5_aODsfaf_dBie5UD32oqvqPDy9h8hDPcKjWLAbLi7RkrhJHt9P63TLI2OP161zokqaw8w");
+        builder.UseSetting("Vapid:PrivateKey", "vvANull4ulBhO9JRCx3ev-6Xb1vzXoXz7M7-bDZ4r7k");
         builder.UseSetting("BootstrapDispatcher:UserName", DispatcherUserName);
         builder.UseSetting("BootstrapDispatcher:Password", DispatcherPassword);
     }
