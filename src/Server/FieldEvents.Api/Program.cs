@@ -1,19 +1,12 @@
 using FieldEvents.Api.Authentication;
-using FieldEvents.Api.Errors;
 using FieldEvents.Application;
+using FieldEvents.Hosting;
 using FieldEvents.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 
-const string SecretsPathVariable = "FIELDEVENTS_SECRETS_PATH";
-
 var builder = WebApplication.CreateBuilder(args);
-
-var secretsPath = Environment.GetEnvironmentVariable(SecretsPathVariable);
-if (!string.IsNullOrWhiteSpace(secretsPath))
-{
-    builder.Configuration.AddJsonFile(secretsPath, optional: false, reloadOnChange: false);
-}
+builder.Configuration.AddSecretsFile();
 
 builder.Services.AddOptions<AgentAuthOptions>()
     .BindConfiguration(AgentAuthOptions.SectionName)
@@ -47,6 +40,3 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
-
-/// <summary>Entry point marker for integration tests (<c>WebApplicationFactory&lt;Program&gt;</c>).</summary>
-public partial class Program;
