@@ -12,14 +12,22 @@ namespace FieldEvents.IntegrationTests;
 public sealed class ServerFactory : WebApplicationFactory<IngestionController>, IAsyncLifetime
 {
     public const string AgentKey = "integration-tests-agent-key-0123456789abcdef";
+    public const string DispatcherUserName = "test-dispatcher";
+    public const string DispatcherPassword = "test-dispatcher-password";
+
+    private static readonly string ConnectionString = TestDatabase.ConnectionString("FieldEvents_IntegrationTests");
 
     // Tests must never load the developer's secrets file, which points at the development database.
     public ServerFactory() => Environment.SetEnvironmentVariable(SecretsConfiguration.PathVariable, null);
 
+    /// <summary>
+    /// Recreates the database before the Server starts: like production, where migrations run before deployment,
+    /// startup code (creating the bootstrap dispatcher) can rely on the schema being current.
+    /// </summary>
     public async Task InitializeAsync()
     {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString).Options;
+        await using var db = new AppDbContext(options);
         await db.Database.EnsureDeletedAsync();
         await db.Database.MigrateAsync();
     }
@@ -35,7 +43,10 @@ public sealed class ServerFactory : WebApplicationFactory<IngestionController>, 
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:Default", TestDatabase.ConnectionString("FieldEvents_IntegrationTests"));
+        builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("AgentAuth:ApiKey", AgentKey);
+        builder.UseSetting("Jwt:SigningKey", "integration-tests-jwt-signing-key-0123456789abcdef");
+        builder.UseSetting("BootstrapDispatcher:UserName", DispatcherUserName);
+        builder.UseSetting("BootstrapDispatcher:Password", DispatcherPassword);
     }
 }
