@@ -31,7 +31,8 @@ One ASP.NET Core project (`src/Agent/FieldEvents.Agent`): an ingestion API and a
 - Index on (`Status`, `NextAttemptAt`) for the delivery query.
 
 ## Delivery
-- The `BackgroundService` reads `Pending` events whose `NextAttemptAt` has passed, and sends each over HTTPS **outside any transaction**.
+- Delivery is immediate: after the outbox save, ingestion calls `DeliverySignal.Notify()` and the `BackgroundService` wakes at once. The poll interval only paces retries and picks up events left from before a restart.
+- Each cycle reads `Pending` events whose `NextAttemptAt` has passed, and sends each over HTTPS **outside any transaction**.
 - Every attempt sends the same `EventId`; the Server is idempotent on it.
 - Outcomes:
   - 2xx, or Server reports it already exists -> `Delivered`.

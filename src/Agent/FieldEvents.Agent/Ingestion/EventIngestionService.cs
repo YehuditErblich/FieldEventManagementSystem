@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FieldEvents.Agent.Delivery;
 using FieldEvents.Agent.Outbox;
 using FieldEvents.Agent.Sources;
 using FieldEvents.Contracts.Events;
@@ -13,6 +14,7 @@ public sealed class EventIngestionService(
     AgentDbContext db,
     SourceRegistry sources,
     IValidator<IngestEventRequest> validator,
+    DeliverySignal deliverySignal,
     TimeProvider timeProvider)
 {
     public async Task<Guid> AcceptAsync(string sourceId, JsonElement body, CancellationToken cancellationToken)
@@ -40,6 +42,9 @@ public sealed class EventIngestionService(
 
         db.OutboxEvents.Add(OutboxEvent.Accept(request.EventId, sourceId, request.SourceEventId, payload, request.ReceivedAt));
         await db.SaveChangesAsync(cancellationToken);
+
+        // Saved first, then sent: a crash between the two only delays delivery to the next poll.
+        deliverySignal.Notify();
         return request.EventId;
     }
 }

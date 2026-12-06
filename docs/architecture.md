@@ -58,7 +58,7 @@ flowchart LR
 - **Decision:** HTTPS POST from a durable outbox, with retries; the Server is idempotent on `EventId`.
 - **Alternatives considered:** RabbitMQ (extra infrastructure); gRPC (extra contract, no gain for small events); WebSocket (an open connection does not guarantee delivery); in-memory channel (events lost on crash).
 - **Why:** events are small and few; durability comes from the outbox, not the transport.
-- **Trade-offs:** delivery is at-least-once with a polling delay. Revisit a broker when there are several consumers or high load.
+- **Trade-offs:** delivery is at-least-once. A new event is sent immediately (ingestion wakes the delivery worker); only retries wait for the poll interval. Revisit a broker when there are several consumers or high load.
 
 ### Agent storage
 - **Decision:** SQL Server, a separate database per component (`FieldEventsAgent`, `FieldEvents`) on the same instance.
