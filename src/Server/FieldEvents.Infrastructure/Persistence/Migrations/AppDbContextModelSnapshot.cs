@@ -22,6 +22,40 @@ namespace FieldEvents.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("FieldEvents.Domain.Events.EventStatusHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.ToTable("EventStatusHistory", (string)null);
+                });
+
             modelBuilder.Entity("FieldEvents.Domain.Events.FieldEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -64,6 +98,20 @@ namespace FieldEvents.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Events");
+                });
+
+            modelBuilder.Entity("FieldEvents.Domain.Events.EventStatusHistory", b =>
+                {
+                    b.HasOne("FieldEvents.Domain.Events.FieldEvent", null)
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FieldEvents.Domain.Events.FieldEvent", b =>
+                {
+                    b.Navigation("StatusHistory");
                 });
 #pragma warning restore 612, 618
         }
