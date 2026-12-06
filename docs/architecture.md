@@ -1,0 +1,151 @@
+# Architecture - Field Event Management System
+
+Every decision below follows one template: decision, alternatives considered, why, trade-offs.
+Implemented end to end: source -> Agent -> Server -> SQL Server -> real-time notification to the dispatcher. Everything else is a skeleton (interfaces and stubs).
+
+## 1. System diagram
+```mermaid
+flowchart LR
+    S1[Sensor / external system] -- HTTPS + source key --> A
+    subgraph Agent[FieldEvents.Agent]
+        A[Ingestion API] --> O[(FieldEventsAgent DB<br/>OutboxEvents)]
+        O --> D[Delivery BackgroundService]
+    end
+    D -- HTTPS + agent key<br/>idempotent EventId --> API
+    subgraph Server[FieldEvents Server]
+        API[Ingestion endpoint] --> APP[Application services]
+        APP --> DB[(FieldEvents DB)]
+        APP --> HUB[SignalR hub]
+        APP -.skeleton.-> PUSH[Web Push sender]
+    end
+    HUB -- WSS + JWT --> UI[Angular client]
+    PUSH -.-> SW[Browser Service Worker]
+```
+
+## 2. Components
+| Component | Responsibility | Does not |
+|---|---|---|
+| Agent | Receives events from sources, authenticates them, stores them durably, delivers them to the Server with retries | Hold business logic or the event lifecycle |
+| Server | Business logic, state machine, users and permissions, persistence, notifications | Talk to external sources directly |
+| Angular | Separate screens per user type, real-time updates | Enforce permissions (the Server does) |
+| Contracts | The Agent <-> Server DTOs, shared by both sides | Depend on anything |
+
+### Shared contract
+- **Decision:** a small `FieldEvents.Contracts` project with the request DTO, field limits, route and header name.
+- **Alternatives considered:** duplicated DTOs in the Agent and the Server; an OpenAPI-generated client.
+- **Why:** one definition, compile-time safety on both sides, no code generation step.
+- **Trade-offs:** the Agent and the Server must be deployed with compatible versions. Revisit (versioned routes) if they are released independently.
+
+## 3. The Agent
+### Implementation
+- **Decision:** one ASP.NET Core project: an ingestion API plus a `BackgroundService` that delivers.
+- **Alternatives considered:** Python FastAPI; two processes (API and Worker).
+- **Why:** same language and tooling as the Server; one process is enough because the outbox decouples ingestion from delivery.
+- **Trade-offs:** a crash of the process stops both ingestion and delivery. Split into two processes if ingestion must survive a delivery crash.
+
+### Source -> Agent
+- **Decision:** `POST /api/events` over HTTPS, a per-source API key in a header, and the source's own `SourceEventId` in the body.
+- **Why:** HTTP is what every source can call; `SourceEventId` lets the Agent detect a source that resends.
+- Same `SourceEventId` and same content returns the existing `EventId`; different content returns `409 Conflict`.
+
+### Agent -> Server
+- **Decision:** HTTPS POST from a durable outbox, with retries; the Server is idempotent on `EventId`.
+- **Alternatives considered:** RabbitMQ (extra infrastructure); gRPC (extra contract, no gain for small events); WebSocket (an open connection does not guarantee delivery); in-memory channel (events lost on crash).
+- **Why:** events are small and few; durability comes from the outbox, not the transport.
+- **Trade-offs:** delivery is at-least-once with a polling delay. Revisit a broker when there are several consumers or high load.
+
+### Agent storage
+- **Decision:** SQL Server, a separate database per component (`FieldEventsAgent`, `FieldEvents`) on the same instance.
+- **Alternatives considered:** SQLite (suggested by AI, rejected - the assignment specifies SQL Server).
+- **Trade-offs:** if the whole SQL Server instance is down, the Agent cannot ingest either.
+
+### Retries
+- **Decision:** `Status`, `AttemptCount`, `NextAttemptAt` columns in the outbox; exponential delay up to a cap. Transient errors (timeout, 5xx) retry; permanent errors (400, 401) mark the event `Failed`.
+- **Alternatives considered:** Polly.
+- **Why:** retries stored in the database survive restarts; in-process retries do not.
+
+### Adding a source
+- **Decision:** three levels - direct format (registration only), declarative field mapping at registration (`Title <- $.alarm.name`), or an `ISourceAdapter` in code. Mapping runs before the outbox save.
+- **Alternatives considered:** an adapter per source (code change for every source); mapping with expressions or scripts.
+- **Why:** most sources need no code; the outbox holds only the shared format; declarative mapping cannot execute code.
+- **Trade-offs:** complex conversions still need code. Scope: mapping and adapters are a skeleton.
+
+## 4. Event state machine
+Defined once, in code, in the Domain (`EventStateMachine`). Every change is saved with time and user in `EventStatusHistory`.
+```mermaid
+stateDiagram-v2
+    [*] --> New
+    New --> Assigned
+    New --> Cancelled
+    Assigned --> InProgress
+    Assigned --> Assigned : transfer to another technician
+    Assigned --> Cancelled
+    InProgress --> WaitingForInfo
+    InProgress --> Closed
+    InProgress --> Cancelled
+    WaitingForInfo --> InProgress
+    WaitingForInfo --> Cancelled
+    Closed --> [*]
+    Cancelled --> [*]
+```
+
+## 5. Data model
+```mermaid
+erDiagram
+    Events ||--o{ EventStatusHistory : "has"
+    Events {
+        uniqueidentifier Id PK "EventId from the Agent"
+        nvarchar SourceId
+        nvarchar SourceEventId
+        nvarchar Title
+        nvarchar Description
+        nvarchar Location
+        datetimeoffset ReceivedAt
+        nvarchar Status
+    }
+    EventStatusHistory {
+        uniqueidentifier EventId FK
+        nvarchar FromStatus
+        nvarchar ToStatus
+        datetimeoffset ChangedAt
+        nvarchar ChangedByUserId
+    }
+    OutboxEvents {
+        uniqueidentifier EventId PK
+        nvarchar SourceId "unique with SourceEventId"
+        nvarchar SourceEventId
+        nvarchar Payload
+        nvarchar Status
+        int AttemptCount
+        datetimeoffset NextAttemptAt
+    }
+```
+`OutboxEvents` lives in the Agent database. The Server has no unique index on `SourceId` + `SourceEventId`: the Agent deduplicates those, and a second constraint could turn a lost-outbox edge case into endless retries.
+
+## 6. Security
+| Channel / data | Protection |
+|---|---|
+| Source -> Agent | HTTPS; per-source key, stored as a SHA-256 hash, compared in constant time |
+| Agent -> Server | HTTPS; dedicated Agent key from the secrets file, constant-time compare |
+| Server -> Angular | HTTPS / WSS; JWT; every endpoint requires authentication by default |
+| Permissions | Dispatcher vs technician enforced in the Server, not only in the client |
+| Secrets | One private file outside the repo, path in `FIELDEVENTS_SECRETS_PATH` |
+| Passwords | Hashed (`PasswordHasher<T>`) |
+| Push subscription keys | Encrypted (AES-GCM) |
+
+## 7. Availability and failure handling
+| Component down | Behavior |
+|---|---|
+| Server | The Agent keeps accepting events into its outbox and retries until the Server is back; each event arrives once (idempotent `EventId`). |
+| Agent | Sources get no `202` and must resend; nothing accepted earlier is lost (it is in the outbox). |
+| SQL Server instance | Both the Agent and the Server stop accepting events (shared-instance trade-off). |
+| Browser closed | Web Push through the Service Worker (skeleton). |
+| Client connection lost | SignalR reconnects automatically, then the list is reloaded over HTTP. |
+
+## 8. Trade-offs and known limitations
+- At-least-once delivery from the Agent; exactly-once storage comes from Server idempotency.
+- In-memory connection tracking works for a single Server instance; several instances need a backplane.
+- Local development and integration tests use a local SQL Server instance; Docker is not required.
+
+## 9. Bonus: offline support
+To be written in the documentation story.

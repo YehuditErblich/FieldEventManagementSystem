@@ -12,12 +12,12 @@ Test behavior that matters: business rules, validation, security, critical flows
 - **State machine (mandatory):** every allowed transition and every disallowed one, as `[Theory]` with `[MemberData]` built from the transition table. Also: a transition adds a history record with time and user; an invalid transition throws and changes nothing.
 - **Event ingestion:** Server ingestion service (duplicate `EventId` creates one record) and Agent ingestion (same `SourceEventId` + same content returns the existing `EventId`; different content returns conflict).
 - **Agent retry policy:** delay grows up to the cap; transient vs permanent errors map to Pending vs Failed.
-- **Integration:** one test of the full flow - Agent ingestion -> Server -> database -> SignalR message received. Database for tests (Testcontainers or LocalDB) is decided when development starts.
+- **Integration:** one test of the full flow - Agent ingestion -> Server -> database -> SignalR message received. Database for tests: the local SQL Server instance, with a dedicated test database recreated on every run (Docker is not required by the assignment and not assumed on the reviewer machine).
 
 ## Backend
 - **Unit tests** (`tests/FieldEvents.UnitTests`): xUnit + NSubstitute + FluentAssertions-style assertions (Shouldly).
   - Targets: Application services, validators, domain entity rules, encryption service.
-- **Integration tests** (`tests/FieldEvents.IntegrationTests`): `WebApplicationFactory` + Testcontainers SQL Server.
+- **Integration tests** (`tests/FieldEvents.IntegrationTests`): `WebApplicationFactory` + the local SQL Server, dedicated test database (`FieldEvents_IntegrationTests`).
   - Targets: one happy path + key failure paths (401/403/404/400) per endpoint group.
 - Naming: `MethodName_Scenario_ExpectedResult`.
 - Structure: Arrange / Act / Assert, one logical assertion per test.
