@@ -7,4 +7,6 @@ public sealed record EventResponse(
     string? Description,
     string Location,
     string Status,
+    string Priority,
+    Guid? AssignedTechnicianId,
     DateTimeOffset ReceivedAt);

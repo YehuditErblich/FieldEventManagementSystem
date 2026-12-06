@@ -13,6 +13,8 @@ public static class EventMapping
         e.Description,
         e.Location,
         e.Status.ToString(),
+        e.Priority.ToString(),
+        e.AssignedTechnicianId,
         e.ReceivedAt);
 
     private static readonly Func<FieldEvent, EventResponse> Map = Projection.Compile();
