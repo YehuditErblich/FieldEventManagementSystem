@@ -6,6 +6,8 @@ export interface FieldEvent {
   description: string | null;
   location: string;
   status: string;
+  priority: string;
+  assignedTechnicianId: string | null;
   receivedAt: string;
 }
 

@@ -26,6 +26,14 @@ public sealed class DispatcherEventsController(IAssignmentService assignments, I
         return NoContent();
     }
 
+    /// <summary>Close or cancel an event; the state machine rejects any status the event cannot move to.</summary>
+    [HttpPut("status")]
+    public async Task<IActionResult> ChangeStatus(Guid eventId, ChangeStatusRequest request, CancellationToken cancellationToken)
+    {
+        await updates.ChangeStatusAsync(eventId, request.Status, User.GetUserId(), cancellationToken);
+        return NoContent();
+    }
+
     [HttpPut("priority")]
     public async Task<IActionResult> SetPriority(Guid eventId, SetPriorityRequest request, CancellationToken cancellationToken)
     {

@@ -63,6 +63,34 @@ public sealed class FieldEventTransitionTests
         fieldEvent.StatusHistory.Select(h => h.ToStatus).ShouldBe(path);
     }
 
+    [Fact]
+    public void AssignTo_AssignedEvent_TransfersToNewTechnicianAndRecordsIt()
+    {
+        var fieldEvent = NewEvent();
+        var secondTechnician = Guid.NewGuid();
+        fieldEvent.AssignTo(Guid.NewGuid(), UserId, Now);
+
+        fieldEvent.AssignTo(secondTechnician, UserId, Now);
+
+        fieldEvent.Status.ShouldBe(EventStatus.Assigned);
+        fieldEvent.AssignedTechnicianId.ShouldBe(secondTechnician);
+        fieldEvent.StatusHistory.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void AssignTo_ClosedEvent_ThrowsAndKeepsTechnician()
+    {
+        var fieldEvent = NewEvent();
+        var technician = Guid.NewGuid();
+        fieldEvent.AssignTo(technician, UserId, Now);
+        fieldEvent.Transition(EventStatus.InProgress, technician, Now);
+        fieldEvent.Transition(EventStatus.Closed, technician, Now);
+
+        Should.Throw<InvalidStatusTransitionException>(() => fieldEvent.AssignTo(Guid.NewGuid(), UserId, Now));
+
+        fieldEvent.AssignedTechnicianId.ShouldBe(technician);
+    }
+
     private static FieldEvent NewEvent() =>
         FieldEvent.Receive(Guid.NewGuid(), "sensor-gateway", "src-1", "Pressure drop", null, "Pump station 4", Now);
 }

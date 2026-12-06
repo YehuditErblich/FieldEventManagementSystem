@@ -15,6 +15,9 @@ public sealed class AssignmentService : IAssignmentService
     public Task RequestAsync(Guid eventId, Guid technicianId, CancellationToken cancellationToken) =>
         throw new NotImplementedException(Message);
 
+    public Task<IReadOnlyList<EventResponse>> ListUnassignedAsync(CancellationToken cancellationToken) =>
+        throw new NotImplementedException(Message);
+
     public Task<IReadOnlyList<EventResponse>> ListAssignedAsync(Guid technicianId, CancellationToken cancellationToken) =>
         throw new NotImplementedException(Message);
 }

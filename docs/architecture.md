@@ -45,8 +45,12 @@ flowchart LR
 ## 3. The Agent
 ### Implementation
 - **Decision:** one ASP.NET Core project: an ingestion API plus a `BackgroundService` that delivers.
-- **Alternatives considered:** Python FastAPI; two processes (API and Worker).
-- **Why:** same language and tooling as the Server; one process is enough because the outbox decouples ingestion from delivery.
+- **Alternatives considered:**
+  - Python FastAPI - a second language and toolchain to maintain, with no gain for small JSON events.
+  - Node.js (Express) - same objection; the shared contract and validator could not be reused as compiled code.
+  - Serverless functions (Azure Functions / AWS Lambda) - ties the Agent to a cloud provider, and it would still need a durable queue for the outbox.
+  - Two .NET processes (API and Worker) - a structural variant of the chosen option; see trade-offs.
+- **Why:** same language and tooling as the Server, so the contract and its validator are shared; one process is enough because the outbox decouples ingestion from delivery.
 - **Trade-offs:** a crash of the process stops both ingestion and delivery. Split into two processes if ingestion must survive a delivery crash.
 
 ### Source -> Agent
@@ -81,7 +85,7 @@ flowchart LR
 - **Alternatives considered:** an adapter per source (code change for every source); mapping with expressions or scripts.
 - **Why:** most sources need no code; the outbox holds only the shared format; declarative mapping cannot execute code.
 - **Trade-offs:** complex conversions still need code. Scope: mapping and adapters are a skeleton.
-- **Implemented now:** sources are registered in the secrets file (`Sources:Registered:<id>:KeyHash`); a source without `FieldMapping` uses `DirectFormatAdapter`.
+- **Implemented now:** sources are registered in the secrets file (`Sources:Registered:<id>:KeyHash`); a source without `FieldMapping` uses `DirectFormatAdapter`. The registry is read at startup, so a new source takes effect after the Agent restarts (outbox events are not lost by the restart).
 - **Skeleton:** `FieldMappingAdapter` throws `NotImplementedException`. To complete it: read each JSON path from `FieldMapping`, build `SourceEvent`, and return `400` when a required path is missing. Registration through an admin endpoint (issuing the key, storing its hash in a `Sources` table) replaces the configuration section.
 
 ## 3a. Real-time notifications
@@ -99,7 +103,7 @@ flowchart LR
 `NotificationService` decides per recipient at send time: connected -> SignalR; not connected -> Web Push. One recipient's failure is logged and never fails the others or the ingestion, because the event is already stored.
 
 ### Browser closed - Web Push
-- **Decision:** Web Push with a Service Worker (`public/push-sw.js`) and VAPID keys. The dispatcher clicks "Enable notifications"; the browser subscribes with the Server's public key (`GET api/push/public-key`) and posts the subscription (`POST api/push/subscriptions`). Each device is a separate row in `PushSubscriptions` (unique `Endpoint`), with `p256dh` and `auth` encrypted (AES-GCM). A click on the notification opens the URL in the message.
+- **Decision:** Web Push with a Service Worker (`public/push-sw.js`) and VAPID keys. The dispatcher clicks "Enable notifications"; the browser subscribes with the Server's public key (`GET api/push/public-key`) and posts the subscription (`POST api/push/subscriptions`). Each device is a separate row in `PushSubscriptions` (unique `Endpoint`), with `p256dh` and `auth` encrypted (AES-GCM). A click on the notification navigates to the URL in the message (`/events` for a dispatcher): an open tab of the app is reused, otherwise a new one opens.
 - **Alternatives considered:** SMS (cost, delay, phone numbers to manage); push of an installed mobile app (requires building an app); a hand-written VAPID/encryption implementation (security-sensitive code with no benefit over the `Lib.Net.Http.WebPush` library).
 - **Expired subscriptions:** when the push service answers 404/410, the subscription is deleted, so a reset browser does not cause a failed send on every event.
 - **Trade-offs:** the push goes through the browser vendor's push service (its availability is outside our control), and the payload is limited to a short title, body and URL.
@@ -137,6 +141,8 @@ stateDiagram-v2
 ```mermaid
 erDiagram
     Events ||--o{ EventStatusHistory : "has"
+    Users |o--o{ Events : "assigned to (technician)"
+    Users ||--o{ PushSubscriptions : "one per device"
     Events {
         uniqueidentifier Id PK "EventId from the Agent"
         nvarchar SourceId
@@ -146,6 +152,22 @@ erDiagram
         nvarchar Location
         datetimeoffset ReceivedAt
         nvarchar Status
+        nvarchar Priority "Normal, High, Critical"
+        uniqueidentifier AssignedTechnicianId FK "null until assigned"
+    }
+    Users {
+        uniqueidentifier Id PK
+        nvarchar UserName "unique"
+        nvarchar PasswordHash "PBKDF2, never the password"
+        nvarchar Role "Dispatcher, Technician"
+    }
+    PushSubscriptions {
+        bigint Id PK
+        uniqueidentifier UserId FK
+        nvarchar Endpoint "unique"
+        nvarchar P256dh "AES-GCM encrypted"
+        nvarchar Auth "AES-GCM encrypted"
+        datetimeoffset CreatedAt
     }
     EventStatusHistory {
         bigint Id PK
@@ -165,6 +187,8 @@ erDiagram
         datetimeoffset NextAttemptAt
     }
 ```
+Indexes: `Events(Status)` for the active list, `Events(AssignedTechnicianId)` for a technician's list, `EventStatusHistory(EventId)`.
+Planned with the notes skeleton: an append-only `EventNotes` table (`EventId`, `AuthorUserId`, `Text`, `CreatedAt`).
 `OutboxEvents` lives in the Agent database. The Server has no unique index on `SourceId` + `SourceEventId`: the Agent deduplicates those, and a second constraint could turn a lost-outbox edge case into endless retries.
 
 ## 6. Security
@@ -173,6 +197,10 @@ erDiagram
 | Source -> Agent | HTTPS; per-source key, stored as a SHA-256 hash, compared in constant time |
 | Agent -> Server | HTTPS; dedicated Agent key from the secrets file, constant-time compare |
 | Server -> Angular | HTTPS / WSS; JWT; every endpoint requires authentication by default |
+| Server -> browser push service | HTTPS; the payload is encrypted for the subscribed browser (`p256dh`/`auth`) and signed with VAPID |
+| Agent / Server -> SQL Server | TLS (`Encrypt=True`). Development uses `TrustServerCertificate=True` for the local self-signed certificate; production uses a trusted certificate and removes it |
+| Listening ports | The Agent and the Server listen on HTTPS only (no HTTP port in the launch profiles), so a key is never sent in clear text; HSTS outside Development |
+| Angular dev server | `ng serve` on `http://localhost:4200` serves only static files in development; every API and hub call goes to the Server over HTTPS. In production the built app is served over HTTPS |
 | Permissions | Dispatcher vs technician enforced in the Server, not only in the client |
 | Secrets | One private file outside the repo, path in `FIELDEVENTS_SECRETS_PATH` |
 | Passwords | Hashed (`PasswordHasher<T>`) |
@@ -192,19 +220,25 @@ erDiagram
 - In-memory connection tracking works for a single Server instance; several instances need a backplane.
 - Local development and integration tests use a local SQL Server instance; Docker is not required.
 - No refresh token: the user signs in again after 30 minutes.
-- Sources are registered in configuration, not through an admin screen.
+- Sources are registered in configuration, not through an admin screen; a new source needs an Agent restart.
+- Two concurrent deliveries of the same `EventId` can both pass the "already exists" check; the second insert hits the primary key and returns 500. The Agent treats that as transient, retries, and gets `200 OK` - so the race heals itself without a lock.
+- Likewise, a source sending the same `SourceEventId` twice at the same moment hits the outbox unique index and gets 500 instead of 409; resending returns the existing `EventId`.
+- The creation of an event (status `New`) is not a history row: no user made it. The history records every change made by a user.
 
 ## 9. Implemented vs skeleton
 | Area | State | How it would be completed |
 |---|---|---|
 | Source -> Agent -> Server -> DB -> dispatcher (SignalR) | Implemented, tested end to end | - |
 | State machine + status history | Implemented in the Domain, unit tested | Expose through `IEventUpdateService` |
-| Assignment, transfer, technician request (`IAssignmentService`) | Skeleton | Load the event, call `FieldEvent.Transition`, set `AssignedTechnicianId`, save, notify both technicians through `INotificationService` |
-| Status change, priority, notes, history (`IEventUpdateService`) | Skeleton | Same pattern; ownership check: a technician may change only events assigned to them |
-| Technician board (`ITechnicianBoard`) | Skeleton | Technicians from `Users` + `IConnectionTracker.IsConnected` + active event count in one SQL query |
+| Assignment and transfer in the Domain (`FieldEvent.AssignTo`, `AssignedTechnicianId`, `Priority`) | Implemented, unit tested, in the database | - |
+| Assignment, transfer, technician request, available events (`IAssignmentService`) | Skeleton | Load the event, call `FieldEvent.AssignTo`, save, then `INotificationService.NotifyEventAssignedAsync` / `NotifyEventTransferredAsync` (both technicians) |
+| Status change by a dispatcher (close, cancel) or a technician, priority, notes, history (`IEventUpdateService`) | Skeleton | Same pattern; ownership check: a technician may change only events assigned to them; notes go to an append-only `EventNotes` table and `NotifyTechnicianUpdateAsync` |
+| Assignment and update notifications (`INotificationService`) | Skeleton (signatures) | Reuse the per-recipient routing of `NotifyEventCreatedAsync`: SignalR if connected, otherwise Web Push |
+| Technician board (`ITechnicianBoard`) | Skeleton | Technicians from `Users` + `IConnectionTracker.IsConnected` + their active events, in one SQL query |
 | Web Push for a dispatcher whose browser is closed | Implemented | - |
 | Field mapping (`FieldMappingAdapter`) | Skeleton | See section 3 |
-| Technician screen in Angular | Not built | A lazy-loaded `features/technician` route using the same `RealtimeService` |
+| Separate screen per user type, routing by role | Implemented (`roleGuard`); technician screen is a skeleton | List `GET api/technician/events` with status and note actions, live through the same `RealtimeService` |
+| Status history in the UI | Not built | An event details view calling `GET api/events/{id}/history` (a technician gets the same for their own events) |
 
 Skeleton endpoints already carry their final authorization (dispatcher vs technician policy), so permissions are enforced by the Server from day one; calling them returns 500 until the service is implemented.
 
