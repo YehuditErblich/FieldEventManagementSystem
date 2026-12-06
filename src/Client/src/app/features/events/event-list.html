@@ -1,19 +1,19 @@
 <header class="page-header">
-  <h1>Active events</h1>
+  <h1>אירועים פעילים</h1>
   <div class="page-header-actions">
-    <span class="status" [class.status-online]="realtime.connected()">
-      {{ realtime.connected() ? 'Live' : 'Offline' }}
+    <span class="status" [class.status-online]="realtime.connected()" role="status">
+      {{ realtime.connected() ? 'מחובר' : 'לא מחובר' }}
     </span>
     @if (push.supported && push.permission() !== 'granted') {
-      <button type="button" class="btn" (click)="push.enable()">Enable notifications</button>
+      <button type="button" class="btn" (click)="push.enable()">הפעלת התראות</button>
     }
     <span class="muted">{{ userName() }}</span>
-    <button type="button" class="btn" (click)="logout()">Sign out</button>
+    <button type="button" class="btn" (click)="logout()">יציאה</button>
   </div>
 </header>
 
 @if (loadError()) {
-  <p class="alert alert-danger" role="alert">The event list could not be loaded.</p>
+  <p class="alert alert-danger" role="alert">לא ניתן היה לטעון את רשימת האירועים.</p>
 }
 
 <app-report-event-form />
@@ -22,13 +22,13 @@
   <table class="table">
     <thead>
       <tr>
-        <th scope="col">Received</th>
-        <th scope="col">Title</th>
-        <th scope="col">Location</th>
-        <th scope="col">Source</th>
-        <th scope="col">Priority</th>
-        <th scope="col">Status</th>
-        <th scope="col">History</th>
+        <th scope="col">התקבל</th>
+        <th scope="col">כותרת</th>
+        <th scope="col">מיקום</th>
+        <th scope="col">מקור</th>
+        <th scope="col">עדיפות</th>
+        <th scope="col">סטטוס</th>
+        <th scope="col">היסטוריה</th>
       </tr>
     </thead>
     <tbody>
@@ -43,9 +43,9 @@
           </td>
           <td>{{ fieldEvent.location }}</td>
           <td>{{ fieldEvent.sourceId }}</td>
-          <td>{{ fieldEvent.priority }}</td>
+          <td>{{ fieldEvent.priority | eventLabel }}</td>
           <td>
-            <span class="badge">{{ fieldEvent.status }}</span>
+            <span class="badge">{{ fieldEvent.status | eventLabel }}</span>
           </td>
           <td>
             <button
@@ -54,7 +54,7 @@
               [attr.aria-expanded]="openHistoryId() === fieldEvent.id"
               (click)="toggleHistory(fieldEvent.id)"
             >
-              {{ openHistoryId() === fieldEvent.id ? 'Hide' : 'Show' }}
+              {{ openHistoryId() === fieldEvent.id ? 'הסתרה' : 'הצגה' }}
             </button>
           </td>
         </tr>
@@ -65,7 +65,7 @@
         }
       } @empty {
         <tr>
-          <td colspan="7" class="muted">No active events.</td>
+          <td colspan="7" class="muted">אין אירועים פעילים.</td>
         </tr>
       }
     </tbody>

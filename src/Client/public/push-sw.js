@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   const message = event.data?.json() ?? {};
   event.waitUntil(
-    self.registration.showNotification(message.title ?? 'Field events', {
+    self.registration.showNotification(message.title ?? 'אירועי שטח', {
       body: message.body,
       data: { url: message.url ?? '/' },
     }),

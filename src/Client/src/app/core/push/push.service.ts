@@ -15,7 +15,9 @@ export class PushService {
   private readonly http = inject(HttpClient);
 
   readonly supported = 'serviceWorker' in navigator && 'PushManager' in window;
-  readonly permission = signal<NotificationPermission>(this.supported ? Notification.permission : 'denied');
+  readonly permission = signal<NotificationPermission>(
+    this.supported ? Notification.permission : 'denied',
+  );
 
   async enable(): Promise<void> {
     const permission = await Notification.requestPermission();
@@ -25,7 +27,9 @@ export class PushService {
     }
 
     const registration = await navigator.serviceWorker.register(workerPath);
-    const publicKey = await firstValueFrom(this.http.get(`${pushUrl}/public-key`, { responseType: 'text' }));
+    const publicKey = await firstValueFrom(
+      this.http.get(`${pushUrl}/public-key`, { responseType: 'text' }),
+    );
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: publicKey,
@@ -35,7 +39,11 @@ export class PushService {
   }
 }
 
-function toRequest(subscription: PushSubscription): { endpoint: string; p256dh: string; auth: string } {
+function toRequest(subscription: PushSubscription): {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+} {
   const { endpoint, keys } = subscription.toJSON();
   return { endpoint: endpoint ?? '', p256dh: keys?.['p256dh'] ?? '', auth: keys?.['auth'] ?? '' };
 }

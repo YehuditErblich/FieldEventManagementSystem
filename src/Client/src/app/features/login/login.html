@@ -1,21 +1,26 @@
 <section class="card login">
-  <h1>Sign in</h1>
+  <h1>כניסה למערכת</h1>
 
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="field">
-      <label for="userName">User name</label>
+      <label for="userName">שם משתמש</label>
       <input id="userName" type="text" formControlName="userName" autocomplete="username" />
     </div>
 
     <div class="field">
-      <label for="password">Password</label>
-      <input id="password" type="password" formControlName="password" autocomplete="current-password" />
+      <label for="password">סיסמה</label>
+      <input
+        id="password"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+      />
     </div>
 
     @if (error(); as message) {
       <p class="alert alert-danger" role="alert">{{ message }}</p>
     }
 
-    <button type="submit" class="btn btn-primary" [disabled]="submitting()">Sign in</button>
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">כניסה</button>
   </form>
 </section>

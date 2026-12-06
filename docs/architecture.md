@@ -110,7 +110,7 @@ flowchart LR
 - **Closing a window vs exiting the browser:** after the last tab is closed, the browser still runs the Service Worker and shows the push. If the browser process is fully exited, most operating systems deliver the push when the browser starts again (desktop browsers can be set to keep running in the background).
 
 ### Missed messages
-After an automatic reconnect, the client reloads the active event list over HTTP, so nothing sent while it was disconnected is lost.
+The client never stops trying to reconnect: it waits 1, 2, 4... seconds, up to 30, for as long as the page is open (SignalR's default gives up after about 40 seconds, which left the status at "offline" until a refresh). The first connection is retried the same way. After every reconnect the client reloads the active event list over HTTP, so nothing sent while it was disconnected is lost.
 
 ## 3b. Authentication
 - **Decision:** user name and password, hashed with `PasswordHasher<T>` (PBKDF2); a short-lived JWT (30 minutes) signed with a key from the secrets file. Roles are claims; the `Dispatcher` policy protects the dispatcher endpoints. Login is rate limited per client address.
@@ -213,7 +213,7 @@ Planned with the notes skeleton: an append-only `EventNotes` table (`EventId`, `
 | Agent | Sources get no `202` and must resend; nothing accepted earlier is lost (it is in the outbox). |
 | SQL Server instance | Both the Agent and the Server stop accepting events (shared-instance trade-off). |
 | Browser closed | Web Push through the Service Worker. |
-| Client connection lost | SignalR reconnects automatically, then the list is reloaded over HTTP. |
+| Client connection lost | The status shows "not connected"; SignalR keeps reconnecting with backoff (up to 30 seconds between attempts), then the status returns to "connected" and the list is reloaded over HTTP. |
 
 ## 8. Trade-offs and known limitations
 - At-least-once delivery from the Agent; exactly-once storage comes from Server idempotency.

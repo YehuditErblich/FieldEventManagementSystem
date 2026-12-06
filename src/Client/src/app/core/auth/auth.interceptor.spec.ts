@@ -43,7 +43,9 @@ describe('authInterceptor', () => {
 
     http.get(apiUrl).subscribe();
 
-    expect(httpTesting.expectOne(apiUrl).request.headers.get('Authorization')).toBe('Bearer token-1');
+    expect(httpTesting.expectOne(apiUrl).request.headers.get('Authorization')).toBe(
+      'Bearer token-1',
+    );
   });
 
   it('does not send the token to other hosts', () => {
@@ -51,7 +53,9 @@ describe('authInterceptor', () => {
 
     http.get('https://example.org/data').subscribe();
 
-    expect(httpTesting.expectOne('https://example.org/data').request.headers.has('Authorization')).toBeFalse();
+    expect(
+      httpTesting.expectOne('https://example.org/data').request.headers.has('Authorization'),
+    ).toBeFalse();
   });
 
   it('signs out when the Server rejects the token', () => {

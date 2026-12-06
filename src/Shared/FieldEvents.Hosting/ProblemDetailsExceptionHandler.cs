@@ -17,7 +17,7 @@ public sealed class ProblemDetailsExceptionHandler(IProblemDetailsService proble
                 .GroupBy(e => e.PropertyName)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray())),
             ConflictException conflict => new ProblemDetails { Status = StatusCodes.Status409Conflict, Detail = conflict.Message },
-            JsonException => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "The body is not in the expected format." },
+            JsonException => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "גוף הבקשה אינו בפורמט הנדרש." },
             _ => null,
         };
 

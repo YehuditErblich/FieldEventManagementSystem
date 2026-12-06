@@ -62,7 +62,7 @@ public sealed partial class NotificationService(
 
     // A click opens the dispatcher's active list, where the new event is at the top.
     private static PushMessage NewEventMessage(EventResponse fieldEvent) =>
-        new($"New event: {fieldEvent.Title}", fieldEvent.Location, DispatcherEventsUrl);
+        new($"אירוע חדש: {fieldEvent.Title}", fieldEvent.Location, DispatcherEventsUrl);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Notification about event {EventId} to user {UserId} failed")]
     private partial void LogNotificationFailed(Exception exception, Guid eventId, Guid userId);
