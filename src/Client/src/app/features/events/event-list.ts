@@ -1,0 +1,63 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { RealtimeService } from '../../core/realtime/realtime.service';
+import { FieldEvent } from './event.models';
+import { EventsApi } from './events.api';
+
+@Component({
+  selector: 'app-event-list',
+  imports: [DatePipe],
+  templateUrl: './event-list.html',
+  styleUrl: './event-list.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class EventList implements OnInit {
+  private readonly api = inject(EventsApi);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly realtime = inject(RealtimeService);
+  protected readonly userName = this.auth.userName;
+  protected readonly events = signal<FieldEvent[]>([]);
+  protected readonly newEventIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly loadError = signal(false);
+
+  ngOnInit(): void {
+    this.realtime.eventCreated
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((fieldEvent) => this.addLive(fieldEvent));
+
+    // Anything that arrived while the connection was down is picked up by reloading the list.
+    this.realtime.reconnected.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+
+    this.load();
+    void this.realtime.start();
+  }
+
+  protected async logout(): Promise<void> {
+    await this.realtime.stop();
+    this.auth.logout();
+    await this.router.navigate(['/login']);
+  }
+
+  private load(): void {
+    this.api.listActive().subscribe({
+      next: (events) => {
+        this.events.set(events);
+        this.loadError.set(false);
+      },
+      error: () => this.loadError.set(true),
+    });
+  }
+
+  private addLive(fieldEvent: FieldEvent): void {
+    this.events.update((events) =>
+      events.some((e) => e.id === fieldEvent.id) ? events : [fieldEvent, ...events],
+    );
+    this.newEventIds.update((ids) => new Set(ids).add(fieldEvent.id));
+  }
+}

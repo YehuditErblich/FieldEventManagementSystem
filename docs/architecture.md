@@ -78,6 +78,35 @@ flowchart LR
 - **Implemented now:** sources are registered in the secrets file (`Sources:Registered:<id>:KeyHash`); a source without `FieldMapping` uses `DirectFormatAdapter`.
 - **Skeleton:** `FieldMappingAdapter` throws `NotImplementedException`. To complete it: read each JSON path from `FieldMapping`, build `SourceEvent`, and return `400` when a required path is missing. Registration through an admin endpoint (issuing the key, storing its hash in a `Sources` table) replaces the configuration section.
 
+## 3a. Real-time notifications
+### Server -> open browser
+- **Decision:** one SignalR hub at `/hubs/events`. After an event is stored, `NotificationService` sends `EventCreated` to every dispatcher with an open connection (`Clients.User(userId)`).
+- **Alternatives considered:** Server-Sent Events (one-way, manual routing per user); raw WebSocket (hand-written reconnect and routing); polling or long polling (not immediate, wasted requests).
+- **Why:** built-in reconnect, per-user routing, and fallback transports; same stack as the Server.
+- **Trade-offs:** an extra client library. The browser cannot send headers on a WebSocket, so the hub - and only the hub - accepts the JWT in the query string.
+
+### How the Server knows each user's state
+- **Decision:** `ConnectionTracker` counts open SignalR connections per user in memory (`OnConnectedAsync` / `OnDisconnectedAsync`). One open tab or device is enough to be "connected".
+- **Trade-offs:** works for a single Server instance. Several instances need a shared store or a SignalR backplane (Redis).
+
+### Switching between the two notification modes
+`NotificationService` decides per recipient at send time: connected -> SignalR; not connected -> Web Push. One recipient's failure is logged and never fails the others or the ingestion, because the event is already stored.
+
+### Browser closed - Web Push (skeleton)
+- **Decision:** Web Push with a Service Worker and VAPID keys. Each device of a user is a separate `PushSubscription` (endpoint, `p256dh`, `auth`), stored with `p256dh` and `auth` encrypted (AES-GCM). A click on the notification opens the URL in the message (`/events/{id}`).
+- **Alternatives considered:** SMS (cost, delay, phone numbers to manage); push of an installed mobile app (requires building an app).
+- **Skeleton:** `IPushSender` (`WebPushSender`) and `IPushSubscriptionStore` throw `NotImplementedException`. To complete: a subscribe endpoint, a `PushSubscriptions` table, VAPID signing, and removing subscriptions the push service reports as gone (404/410).
+- **Closing a window vs exiting the browser:** after the last tab is closed, the browser still runs the Service Worker and shows the push. If the browser process is fully exited, most operating systems deliver the push when the browser starts again (desktop browsers can be set to keep running in the background).
+
+### Missed messages
+After an automatic reconnect, the client reloads the active event list over HTTP, so nothing sent while it was disconnected is lost.
+
+## 3b. Authentication
+- **Decision:** user name and password, hashed with `PasswordHasher<T>` (PBKDF2); a short-lived JWT (30 minutes) signed with a key from the secrets file. Roles are claims; the `Dispatcher` policy protects the dispatcher endpoints. Login is rate limited per client address.
+- **Alternatives considered:** cookie sessions (need CSRF protection, harder across origins and for SignalR); an external identity provider (OpenID Connect - right for production, too much setup for this scope).
+- **Trade-offs:** no refresh token yet; the user signs in again after the token expires. User management is outside the flow: the first dispatcher is created at startup from the secrets file (`BootstrapDispatcher`).
+- User endpoints accept only JWT; the Agent key is accepted only on the ingestion endpoint.
+
 ## 4. Event state machine
 Defined once, in code, in the Domain (`EventStateMachine`). Every change is saved with time and user in `EventStatusHistory`.
 ```mermaid

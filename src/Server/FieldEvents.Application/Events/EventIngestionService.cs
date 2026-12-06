@@ -1,4 +1,5 @@
 using FieldEvents.Application.Common;
+using FieldEvents.Application.Notifications;
 using FieldEvents.Contracts.Events;
 using FieldEvents.Domain.Events;
 using FluentValidation;
@@ -6,8 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FieldEvents.Application.Events;
 
-public sealed class EventIngestionService(IAppDbContext db, IValidator<IngestEventRequest> validator)
-    : IEventIngestionService
+public sealed class EventIngestionService(
+    IAppDbContext db,
+    IValidator<IngestEventRequest> validator,
+    INotificationService notifications) : IEventIngestionService
 {
     public async Task<IngestResult> IngestAsync(IngestEventRequest request, CancellationToken cancellationToken)
     {
@@ -19,16 +22,20 @@ public sealed class EventIngestionService(IAppDbContext db, IValidator<IngestEve
             return IngestResult.AlreadyExists;
         }
 
-        db.Events.Add(FieldEvent.Receive(
+        var fieldEvent = FieldEvent.Receive(
             request.EventId,
             request.SourceId,
             request.SourceEventId,
             request.Title,
             request.Description,
             request.Location,
-            request.ReceivedAt));
+            request.ReceivedAt);
 
+        db.Events.Add(fieldEvent);
         await db.SaveChangesAsync(cancellationToken);
+
+        // Notify only after the save: a dispatcher is never told about an event that is not stored.
+        await notifications.NotifyEventCreatedAsync(fieldEvent.ToResponse(), cancellationToken);
         return IngestResult.Created;
     }
 }
