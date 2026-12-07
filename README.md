@@ -76,9 +76,12 @@ Sign in at http://localhost:4200 with the bootstrap dispatcher (the UI is in Heb
 $body = @{ sourceEventId = [guid]::NewGuid().ToString(); title = "Pressure drop"; description = "Below threshold"; location = "Pump station 4" } | ConvertTo-Json
 Invoke-RestMethod https://localhost:7102/api/events -Method Post -ContentType "application/json" -Headers @{ "X-Api-Key" = "<source key>" } -Body $body
 ```
-The Agent answers `202 Accepted` with the `EventId`, and the event appears at the top of the dispatcher's list without a refresh. Stop the Server, send another event, and start the Server again: the Agent delivers it once the Server is back.
+The Agent answers `202 Accepted` with the `EventId`, and the event appears at the top of the dispatcher's list without a refresh. Stop the Server, send another event, and start the Server again: the Agent delivers it once the Server is back, the dispatcher's page reconnects on its own, and the event appears once, without a refresh. The list shows 50 events; **טעינת אירועים נוספים** (Load more) loads the next 50.
 
-To see a notification while the browser is closed: click **הפעלת התראות** (Enable notifications) and allow them, close the app tab (or all browser windows), then send an event. Windows must allow notifications from the browser. A fully exited browser shows the notification when it starts again.
+### Notifications while the app is closed (Web Push)
+Click **הפעלת התראות** (Enable notifications) and allow them. The header shows **התראות פעילות** (Notifications on) only after the Server has stored the subscription; if a step fails, a message appears and the button can be clicked again.
+
+To try it: close the app tab, or every browser window, while the browser itself keeps running, then send an event. The notification appears, and a click opens the dispatcher screen. On Windows, turn on "Continue running background apps" in Chrome or Edge and allow notifications from the browser. A fully exited desktop browser cannot show the notification; see [section 3a](docs/architecture.md#supported-scenario-closing-the-tab-or-window-vs-exiting-the-browser) for the limitation and the designed fallback channel.
 
 ## 4. Tests
 ```powershell
