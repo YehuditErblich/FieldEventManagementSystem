@@ -4,8 +4,25 @@
     <span class="status" [class.status-online]="realtime.connected()" role="status">
       {{ realtime.connected() ? 'מחובר' : 'לא מחובר' }}
     </span>
-    @if (push.supported && push.permission() !== 'granted') {
-      <button type="button" class="btn" (click)="push.enable()">הפעלת התראות</button>
+    @if (push.supported) {
+      @switch (push.state()) {
+        @case ('on') {
+          <span class="muted">התראות פעילות</span>
+        }
+        @case ('blocked') {
+          <span class="muted">ההתראות חסומות בהגדרות הדפדפן</span>
+        }
+        @default {
+          <button
+            type="button"
+            class="btn"
+            [disabled]="push.state() === 'saving'"
+            (click)="push.enable()"
+          >
+            הפעלת התראות
+          </button>
+        }
+      }
     }
     <span class="muted">{{ userName() }}</span>
     <button type="button" class="btn" (click)="logout()">יציאה</button>
@@ -14,6 +31,12 @@
 
 @if (loadError()) {
   <p class="alert alert-danger" role="alert">לא ניתן היה לטעון את רשימת האירועים.</p>
+}
+
+@if (push.state() === 'failed') {
+  <p class="alert alert-danger" role="alert">
+    לא ניתן היה להפעיל את ההתראות. אפשר לנסות שוב בלחיצה על "הפעלת התראות".
+  </p>
 }
 
 <app-report-event-form />
@@ -70,4 +93,9 @@
       }
     </tbody>
   </table>
+  @if (hasMore()) {
+    <button type="button" class="btn load-more" [disabled]="loadingMore()" (click)="loadMore()">
+      טעינת אירועים נוספים
+    </button>
+  }
 </div>

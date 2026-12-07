@@ -9,8 +9,9 @@ export class EventsApi {
   private readonly http = inject(HttpClient);
   private readonly eventsUrl = `${environment.apiUrl}/api/events`;
 
-  listActive(): Observable<FieldEvent[]> {
-    return this.http.get<FieldEvent[]>(this.eventsUrl);
+  /** One page of the active events, newest first. `page` starts at 1. */
+  listActive(page: number, pageSize: number): Observable<FieldEvent[]> {
+    return this.http.get<FieldEvent[]>(this.eventsUrl, { params: { page, pageSize } });
   }
 
   report(request: ManualEventRequest): Observable<ReportedEvent> {

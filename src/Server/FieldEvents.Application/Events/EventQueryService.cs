@@ -10,7 +10,10 @@ public sealed class EventQueryService(IAppDbContext db)
 
     private static readonly EventStatus[] FinalStatuses = [EventStatus.Closed, EventStatus.Cancelled];
 
-    /// <summary>Events still being handled, newest first.</summary>
+    /// <summary>
+    /// Events still being handled, newest first. Events received at the same moment are ordered by id, so the order
+    /// is the same on every request and no event falls between two pages.
+    /// </summary>
     public async Task<IReadOnlyList<EventResponse>> ListActiveAsync(int page, int pageSize, CancellationToken cancellationToken)
     {
         var size = Math.Clamp(pageSize, 1, MaxPageSize);
@@ -20,6 +23,7 @@ public sealed class EventQueryService(IAppDbContext db)
             .AsNoTracking()
             .Where(e => !FinalStatuses.Contains(e.Status))
             .OrderByDescending(e => e.ReceivedAt)
+            .ThenByDescending(e => e.Id)
             .Skip(skip)
             .Take(size)
             .Select(EventMapping.Projection)

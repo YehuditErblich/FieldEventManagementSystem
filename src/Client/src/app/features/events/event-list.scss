@@ -2,6 +2,10 @@
   background-color: var(--color-highlight);
 }
 
+.load-more {
+  margin-block-start: var(--space-4);
+}
+
 app-report-event-form {
   display: block;
   margin-block-end: var(--space-4);

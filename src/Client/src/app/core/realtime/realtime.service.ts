@@ -27,8 +27,11 @@ export class RealtimeService {
   /** Emits each event the Server pushes as it is created. */
   readonly eventCreated = new Subject<FieldEvent>();
 
-  /** Emits when the connection comes back after being down, so pages can reload anything they missed. */
-  readonly reconnected = new Subject<void>();
+  /**
+   * Emits every time the connection comes up, the first time included. From then on `eventCreated` is live, so a
+   * page that reloads over HTTP at this moment misses nothing sent before it was listening or while it was offline.
+   */
+  readonly opened = new Subject<void>();
 
   async start(): Promise<void> {
     if (this.connection) {
@@ -68,11 +71,7 @@ export class RealtimeService {
     for (let attempt = 0; this.connection === connection; attempt++) {
       try {
         await connection.start();
-        if (attempt === 0) {
-          this.connected.set(true);
-        } else {
-          this.markConnected();
-        }
+        this.markConnected();
         return;
       } catch {
         await new Promise((resolve) => setTimeout(resolve, retryDelay(attempt)));
@@ -82,6 +81,6 @@ export class RealtimeService {
 
   private markConnected(): void {
     this.connected.set(true);
-    this.reconnected.next();
+    this.opened.next();
   }
 }
